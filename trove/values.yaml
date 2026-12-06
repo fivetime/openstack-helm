@@ -298,8 +298,9 @@ bootstrap:
     #        active: true
     #        registry_ext: <class>     # default: trove's for the manager
     #        repl_strategy: <class>    # default: trove's for the manager
-    #        # true: trove/templates/<manager>/validation-rules.json of the
-    #        # image, when there is one; false: none; or a file path.
+    #        # true: trove/templates/<manager>/<major>/validation-rules.json
+    #        # of the image, else trove/templates/<manager>/validation-rules.json,
+    #        # when there is one; false: none; or a file path.
     #        config_parameters: true
     datastores: []
   # Run after the datastores, with the trove image and trove.conf.

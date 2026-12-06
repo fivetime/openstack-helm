@@ -39,14 +39,21 @@ from trove.db import get_db_api
 CONF = cfg.CONF
 
 
-def rules_file(manager, wanted):
+def rules_file(manager, wanted, number):
     if wanted is False:
         return None
     if isinstance(wanted, str):
         return wanted
-    path = os.path.join(os.path.dirname(trove.__file__), 'templates',
-                        manager, 'validation-rules.json')
-    return path if os.path.exists(path) else None
+    # The rules of the major version when trove has them (a version that
+    # removed parameters), as trove looks up its configuration templates.
+    templates = os.path.join(os.path.dirname(trove.__file__), 'templates',
+                             manager)
+    for path in (os.path.join(templates, number.split('.')[0],
+                              'validation-rules.json'),
+                 os.path.join(templates, 'validation-rules.json')):
+        if os.path.exists(path):
+            return path
+    return None
 
 
 def find_datastore(name):
@@ -129,7 +136,8 @@ def main(path, check):
                         want['image_tags'], want['packages'], want['active'],
                         registry_ext=v.get('registry_ext'),
                         repl_strategy=v.get('repl_strategy'), version=number)
-            rules = rules_file(manager, v.get('config_parameters', True))
+            rules = rules_file(manager, v.get('config_parameters', True),
+                               number)
             if rules is None:
                 print("version %s %s: no configuration parameters"
                       % (name, vname))

@@ -98,6 +98,11 @@ spec:
             - name: tls
               mountPath: /etc/daas/tls
               readOnly: true
+{{- if .Values.secrets.tls.kafka_ca }}
+            - name: kafka-ca
+              mountPath: /etc/daas/kafka-ca
+              readOnly: true
+{{- end }}
       volumes:
         - name: etc
           secret:
@@ -109,4 +114,10 @@ spec:
             # by nothing else, which is what 0400 says.
             secretName: {{ .Values.secrets.tls.gateway }}
             defaultMode: 0400
+{{- if .Values.secrets.tls.kafka_ca }}
+        - name: kafka-ca
+          secret:
+            secretName: {{ .Values.secrets.tls.kafka_ca }}
+            defaultMode: 0444
+{{- end }}
 {{- end }}

@@ -230,6 +230,11 @@ secrets:
     # deployment that keeps the CA off the cluster entirely does not
     # create it, and runs the API with `manifests.deployment_api: false`.
     ca: daas-ca
+    # The CA the backend's Kafka brokers are verified against, for a
+    # gateway that reads what containers do by themselves from the
+    # backend's notifications (`[runtime_events]` in daas.conf, which
+    # names it as /etc/daas/kafka-ca/<key>). Unset, nothing is mounted.
+    kafka_ca: null
 
 dependencies:
   dynamic:

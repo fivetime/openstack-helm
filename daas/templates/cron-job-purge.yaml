@@ -1,0 +1,72 @@
+{{/*
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+   http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/}}
+
+{{/*
+Drops the gateway's own records of containers that are gone and of events
+and execs past `[gateway] event_retention_days`. Nothing else does, and it
+touches nothing in the cloud. The image needs `daas-manage purge`.
+*/}}
+{{- if .Values.manifests.cron_job_purge }}
+{{- $envAll := . }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: daas-purge
+  annotations:
+    {{ tuple $envAll | include "helm-toolkit.snippets.release_uuid" }}
+  labels:
+{{ tuple $envAll "daas" "purge" | include "helm-toolkit.snippets.kubernetes_metadata_labels" | indent 4 }}
+spec:
+  schedule: {{ .Values.jobs.purge.cron | quote }}
+  successfulJobsHistoryLimit: {{ .Values.jobs.purge.history.success }}
+  failedJobsHistoryLimit: {{ .Values.jobs.purge.history.failed }}
+  startingDeadlineSeconds: {{ .Values.jobs.purge.starting_deadline }}
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    metadata:
+      labels:
+{{ tuple $envAll "daas" "purge" | include "helm-toolkit.snippets.kubernetes_metadata_labels" | indent 8 }}
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: {{ .Values.jobs.purge.active_deadline }}
+      template:
+        metadata:
+          labels:
+{{ tuple $envAll "daas" "purge" | include "helm-toolkit.snippets.kubernetes_metadata_labels" | indent 12 }}
+        spec:
+          restartPolicy: Never
+          nodeSelector:
+            {{ .Values.labels.job.node_selector_key }}: {{ .Values.labels.job.node_selector_value }}
+          containers:
+            - name: daas-purge
+{{ tuple $envAll "daas" | include "helm-toolkit.snippets.image" | indent 14 }}
+{{ tuple $envAll $envAll.Values.pod.resources.jobs.purge | include "helm-toolkit.snippets.kubernetes_resources" | indent 14 }}
+              command:
+                - daas-manage
+              args:
+                - --config-file
+                - /etc/daas/daas.conf
+                - purge
+              volumeMounts:
+                - name: etc
+                  mountPath: /etc/daas/daas.conf
+                  subPath: daas.conf
+                  readOnly: true
+          volumes:
+            - name: etc
+              secret:
+                secretName: {{ .Values.secrets.config.gateway }}
+                defaultMode: 0444
+{{- end }}

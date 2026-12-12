@@ -101,6 +101,10 @@ pod:
         requests:
           memory: "128Mi"
           cpu: "100m"
+      purge:
+        requests:
+          memory: "128Mi"
+          cpu: "100m"
       ks_service:
         requests:
           memory: "128Mi"
@@ -235,6 +239,16 @@ secrets:
     # backend's notifications (`[runtime_events]` in daas.conf, which
     # names it as /etc/daas/kafka-ca/<key>). Unset, nothing is mounted.
     kafka_ca: null
+
+jobs:
+  purge:
+    cron: "23 * * * *"
+    starting_deadline: 600
+    # Seconds one run may take before it is stopped.
+    active_deadline: 900
+    history:
+      success: 1
+      failed: 3
 
 dependencies:
   dynamic:
@@ -419,6 +433,8 @@ manifests:
   pdb_api: true
   secret_config: false
   job_db_sync: false
+  # Hourly; needs a gateway image that has `daas-manage purge`.
+  cron_job_purge: true
   job_ks_service: true
   job_ks_endpoints: true
   job_image_repo_sync: false

@@ -105,6 +105,10 @@ pod:
         requests:
           memory: "128Mi"
           cpu: "100m"
+      reconcile:
+        requests:
+          memory: "128Mi"
+          cpu: "100m"
       ks_service:
         requests:
           memory: "128Mi"
@@ -245,6 +249,13 @@ jobs:
     cron: "23 * * * *"
     starting_deadline: 600
     # Seconds one run may take before it is stopped.
+    active_deadline: 900
+    history:
+      success: 1
+      failed: 3
+  reconcile:
+    cron: "43 * * * *"
+    starting_deadline: 600
     active_deadline: 900
     history:
       success: 1
@@ -435,6 +446,8 @@ manifests:
   job_db_sync: false
   # Hourly; needs a gateway image that has `daas-manage purge`.
   cron_job_purge: true
+  # Hourly; releases ports and replaces addresses in neutron.
+  cron_job_reconcile: true
   job_ks_service: true
   job_ks_endpoints: true
   job_image_repo_sync: false

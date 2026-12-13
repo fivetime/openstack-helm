@@ -14,8 +14,6 @@ data:
 {{ tuple "bin/_frr-init.sh.tpl" . | include "helm-toolkit.utils.template" | indent 4 }}
   frr-config-gen.sh: |
 {{ tuple "bin/_frr-config-gen.sh.tpl" . | include "helm-toolkit.utils.template" | indent 4 }}
-  image-repo-sync.sh: |
-{{ tuple "bin/_image-repo-sync.sh.tpl" . | include "helm-toolkit.utils.template" | indent 4 }}
 {{- $isOvnMode := eq (.Values.conf.ovn_bgp_agent.DEFAULT.exposing_method | default "underlay") "ovn" }}
 {{- if $isOvnMode }}
   init-local-ovn.sh: |

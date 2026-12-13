@@ -32,13 +32,7 @@ images:
     raas_port_init: quay.io/airshipit/openstack-client:2026.1-ubuntu_noble
     raas_nic_init: quay.io/airshipit/openvswitch:latest-ubuntu_jammy
     dep_check: quay.io/airshipit/kubernetes-entrypoint:latest-ubuntu_noble
-    image_repo_sync: quay.io/airshipit/docker:27.5.0
   pull_policy: IfNotPresent
-  local_registry:
-    active: false
-    exclude:
-      - dep_check
-      - image_repo_sync
 
 pod:
   # 额外挂载的挂载点。计费要连 Redpanda(SASL_SSL),CA 从这里挂进来。
@@ -151,14 +145,7 @@ pod:
       limits:
         memory: "512Mi"
         cpu: "1000m"
-    jobs:
-      image_repo_sync:
-        requests:
-          memory: "128Mi"
-          cpu: "100m"
-        limits:
-          memory: "1024Mi"
-          cpu: "2000m"
+    jobs: {}
 
 labels:
   gitlab_runner:
@@ -347,19 +334,7 @@ secrets:
     raas: raas-credentials
 
 dependencies:
-  dynamic:
-    common:
-      local_image_registry:
-        jobs:
-          - raas-image-repo-sync
-        services:
-          - endpoint: node
-            service: local_image_registry
   static:
-    image_repo_sync:
-      services:
-        - endpoint: internal
-          service: local_image_registry
     orchestrator:
       services:
         - endpoint: internal
@@ -367,18 +342,6 @@ dependencies:
 
 endpoints:
   cluster_domain_suffix: cluster.local
-  local_image_registry:
-    name: docker-registry
-    namespace: docker-registry
-    hosts:
-      default: localhost
-      internal: docker-registry
-      node: localhost
-    host_fqdn_override:
-      default: null
-    port:
-      registry:
-        node: 5000
   oci_image_registry:
     name: oci-image-registry
     namespace: oci-image-registry
@@ -474,7 +437,6 @@ manifests:
   statefulset_gitlab_runner: true
   deployment: true
   ingress: true
-  job_image_repo_sync: true
   secret_config: true
   secret_security_key: true
   secret_registry: true

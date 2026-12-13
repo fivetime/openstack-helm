@@ -21,13 +21,7 @@ images:
     discovery: ghcr.io/fivetime/nexus-proxy:latest
     dns: quay.io/openstack.kolla/dnsmasq:2025.1-ubuntu-noble
     dep_check: quay.io/airshipit/kubernetes-entrypoint:latest-ubuntu_jammy
-    image_repo_sync: docker.io/docker:28.1.1
   pull_policy: "IfNotPresent"
-  local_registry:
-    active: false
-    exclude:
-      - dep_check
-      - image_repo_sync
 
 # 存储配置 - 使用PVC进行配置共享
 storage:
@@ -204,13 +198,6 @@ pod:
         limits:
           memory: "512Mi"
           cpu: "500m"
-      image_repo_sync:
-        requests:
-          memory: "128Mi"
-          cpu: "100m"
-        limits:
-          memory: "1024Mi"
-          cpu: "2000m"
   probes:
     proxy:
       readiness:
@@ -250,23 +237,11 @@ network:
 
 # helm-toolkit标准依赖配置
 dependencies:
-  dynamic:
-    common:
-      local_image_registry:
-        jobs:
-          - nexus-image-repo-sync
-        services:
-          - endpoint: node
-            service: local_image_registry
   static:
     discovery:
       services:
         - endpoint: internal
           service: identity
-    image_repo_sync:
-      services:
-        - endpoint: internal
-          service: local_image_registry
 
 # Secret配置
 secrets:
@@ -283,20 +258,6 @@ secrets:
 # Endpoint配置
 endpoints:
   cluster_domain_suffix: cluster.local
-
-  # 本地镜像仓库
-  local_image_registry:
-    name: docker-registry
-    namespace: docker-registry
-    hosts:
-      default: localhost
-      internal: docker-registry
-      node: localhost
-    host_fqdn_override:
-      default: null
-    port:
-      registry:
-        node: 5000
 
   # OCI镜像仓库
   oci_image_registry:
@@ -426,7 +387,6 @@ manifests:
   service_dns: true
   network_policy: false
   pvc_shared_config: true
-  job_image_repo_sync: true
 # -- Extra K8s manifests to deploy. Either a list or a map of manifests.
 ## Note: Supports use of custom Helm templates
 ## Note: Helm replaces (instead of merging) list values when several values

@@ -102,8 +102,7 @@ openstack-helm/
     │   ├── bin/                                # Shell 脚本模板
     │   │   ├── _ovn-bgp-agent.sh.tpl          # Agent 启动脚本
     │   │   ├── _frr-init.sh.tpl               # FRR 初始化和网关发现
-    │   │   ├── _frr-config-gen.sh.tpl         # FRR 配置生成
-    │   │   └── _image-repo-sync.sh.tpl        # 镜像同步脚本
+    │   │   └── _frr-config-gen.sh.tpl         # FRR 配置生成
     │   │
     │   ├── configmap-bin.yaml                  # 脚本 ConfigMap
     │   ├── configmap-etc.yaml                  # 配置文件 ConfigMap
@@ -113,8 +112,7 @@ openstack-helm/
     │   ├── daemonset-ovn-bgp-agent.yaml        # 主 DaemonSet
     │   ├── poddisruptionbudget.yaml            # PodDisruptionBudget
     │   ├── priorityclass.yaml                  # PriorityClass
-    │   ├── networkpolicy.yaml                  # NetworkPolicy (可选)
-    │   └── job-image-repo-sync.yaml            # 镜像同步 Job
+    │   └── networkpolicy.yaml                  # NetworkPolicy (可选)
     │
     ├── examples/                               # 示例配置文件
     │   └── configmap-asn-example.yaml          # ASN 映射示例
@@ -395,7 +393,6 @@ fi
   - ovn-bgp-agent.sh: Agent 启动脚本
   - frr-init.sh: FRR 初始化脚本
   - frr-config-gen.sh: FRR 配置生成
-  - image-repo-sync.sh: 镜像同步 (可选)
 权限: 0555 (可执行)
 行为: 每次 helm upgrade 都会更新
 用途: Pod 启动时挂载为脚本文件
@@ -854,7 +851,6 @@ pod:
 - [ ] `templates/bin/_ovn-bgp-agent.sh.tpl`
 - [ ] `templates/bin/_frr-init.sh.tpl` (修复字符编码)
 - [ ] `templates/bin/_frr-config-gen.sh.tpl` (修复字符编码)
-- [ ] `templates/bin/_image-repo-sync.sh.tpl`
 - [ ] `templates/configmap-bin.yaml`
 - [ ] `templates/configmap-etc.yaml`
 - [ ] `templates/configmap-asn.yaml`
@@ -864,7 +860,6 @@ pod:
 - [ ] `templates/poddisruptionbudget.yaml`
 - [ ] `templates/priorityclass.yaml`
 - [ ] `templates/networkpolicy.yaml`
-- [ ] `templates/job-image-repo-sync.yaml`
 
 #### 示例文件
 - [ ] `examples/configmap-asn-example.yaml`

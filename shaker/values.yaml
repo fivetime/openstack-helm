@@ -29,13 +29,7 @@ images:
     dep_check: quay.io/airshipit/kubernetes-entrypoint:latest-ubuntu_jammy
     shaker_run_tests: docker.io/performa/shaker:latest
     ks_user: quay.io/airshipit/openstack-client:2025.1-ubuntu_noble
-    image_repo_sync: quay.io/airshipit/docker:27.5.0
   pull_policy: "IfNotPresent"
-  local_registry:
-    active: false
-    exclude:
-      - dep_check
-      - image_repo_sync
 
 pod:
   user:
@@ -58,13 +52,6 @@ pod:
         limits:
           memory: "1024Mi"
           cpu: "2000m"
-      image_repo_sync:
-        requests:
-          memory: "128Mi"
-          cpu: "100m"
-        limits:
-          memory: "1024Mi"
-          cpu: "2000m"
   mounts:
     shaker_tests:
       init_container: null
@@ -79,14 +66,6 @@ shaker:
     external_ip: 9.9.9.9
 
 dependencies:
-  dynamic:
-    common:
-      local_image_registry:
-        jobs:
-          - shaker-image-repo-sync
-        services:
-          - endpoint: node
-            service: local_image_registry
   static:
     ks_user:
       services:
@@ -98,10 +77,6 @@ dependencies:
       services:
       - service: identity
         endpoint: internal
-    image_repo_sync:
-      services:
-        - endpoint: internal
-          service: local_image_registry
 
 conf:
   script: |
@@ -170,18 +145,6 @@ secrets:
 
 endpoints:
   cluster_domain_suffix: cluster.local
-  local_image_registry:
-    name: docker-registry
-    namespace: docker-registry
-    hosts:
-      default: localhost
-      internal: docker-registry
-      node: localhost
-    host_fqdn_override:
-      default: null
-    port:
-      registry:
-        node: 5000
   oci_image_registry:
     name: oci-image-registry
     namespace: oci-image-registry
@@ -253,7 +216,6 @@ endpoints:
 manifests:
   configmap_bin: true
   configmap_etc: true
-  job_image_repo_sync: true
   job_ks_user: true
   pod_shaker_test: true
   service_shaker: true

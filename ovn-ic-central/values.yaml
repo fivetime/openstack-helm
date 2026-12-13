@@ -30,13 +30,7 @@ images:
   tags:
     ovn_ic_central: ghcr.io/fivetime/openstackhelm/ovn-ic-central:alpine_latest
     dep_check: quay.io/airshipit/kubernetes-entrypoint:latest-ubuntu_noble
-    image_repo_sync: quay.io/airshipit/docker:27.5.0
   pull_policy: "IfNotPresent"
-  local_registry:
-    active: false
-    exclude:
-      - dep_check
-      - image_repo_sync
 
 # Single switch for the agent's built-in Prometheus metrics. When true it sets
 # [ovnic] enable_metrics on the agent, exposes the container metrics port +
@@ -134,14 +128,7 @@ pod:
       limits:
         memory: "512Mi"
         cpu: "1000m"
-    jobs:
-      image_repo_sync:
-        requests:
-          memory: "128Mi"
-          cpu: "100m"
-        limits:
-          memory: "1024Mi"
-          cpu: "2000m"
+    jobs: {}
 
 secrets:
   oci_image_registry:
@@ -149,18 +136,6 @@ secrets:
 
 endpoints:
   cluster_domain_suffix: cluster.local
-  local_image_registry:
-    name: docker-registry
-    namespace: docker-registry
-    hosts:
-      default: localhost
-      internal: docker-registry
-      node: localhost
-    host_fqdn_override:
-      default: null
-    port:
-      registry:
-        node: 5000
   oci_image_registry:
     name: oci-image-registry
     namespace: oci-image-registry
@@ -232,14 +207,6 @@ endpoints:
         default: 6646
 
 dependencies:
-  dynamic:
-    common:
-      local_image_registry:
-        jobs:
-          - ovn-ic-central-image-repo-sync
-        services:
-          - endpoint: node
-            service: local_image_registry
   static:
     # NOTE: `service` must be the ENDPOINT KEY (kubernetes-entrypoint does
     # `replace "-" "_"` and looks it up under .Values.endpoints), NOT the k8s
@@ -254,10 +221,6 @@ dependencies:
           service: ovn_ic_nb
         - endpoint: internal
           service: ovn_ic_sb
-    image_repo_sync:
-      services:
-        - endpoint: internal
-          service: local_image_registry
 
 # ovn-ic-central.conf, rendered with helm-toolkit.utils.to_oslo_conf. The four
 # OVN connection strings are injected from `endpoints` at render time (see
@@ -316,7 +279,6 @@ manifests:
   configmap_bin: true
   configmap_etc: true
   deployment_agent: true
-  job_image_repo_sync: true
   secret_registry: true
   service_metrics: true
 

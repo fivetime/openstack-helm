@@ -38,13 +38,7 @@ images:
     ks_service: docker.io/openstackhelm/heat:2024.1-ubuntu_jammy
     ks_endpoints: docker.io/openstackhelm/heat:2024.1-ubuntu_jammy
     dep_check: quay.io/airshipit/kubernetes-entrypoint:latest-ubuntu_jammy
-    image_repo_sync: docker.io/library/docker:17.07.0
   pull_policy: Always
-  local_registry:
-    active: false
-    exclude:
-      - dep_check
-      - image_repo_sync
 
 pod:
   replicas:
@@ -262,14 +256,6 @@ jobs:
       failed: 3
 
 dependencies:
-  dynamic:
-    common:
-      local_image_registry:
-        jobs:
-          - daas-image-repo-sync
-        services:
-          - endpoint: node
-            service: local_image_registry
   static:
     db_sync:
       jobs: null
@@ -296,18 +282,6 @@ dependencies:
 
 endpoints:
   cluster_domain_suffix: cluster.local
-  local_image_registry:
-    name: docker-registry
-    namespace: docker-registry
-    hosts:
-      default: localhost
-      internal: docker-registry
-      node: localhost
-    host_fqdn_override:
-      default: null
-    port:
-      registry:
-        node: 5000
   identity:
     name: keystone
     auth:
@@ -450,5 +424,4 @@ manifests:
   cron_job_reconcile: true
   job_ks_service: true
   job_ks_endpoints: true
-  job_image_repo_sync: false
 ...

@@ -51,7 +51,6 @@ images:
     ks_service: quay.io/airshipit/heat:2024.1-ubuntu_jammy
     ks_endpoints: quay.io/airshipit/heat:2024.1-ubuntu_jammy
     dep_check: quay.io/airshipit/kubernetes-entrypoint:latest-ubuntu_focal
-    image_repo_sync: docker.io/docker:17.07.0
     octavia_api: docker.io/loci/octavia:master-ubuntu
     octavia_driver_agent: docker.io/loci/octavia:master-ubuntu
     octavia_worker: docker.io/loci/octavia:master-ubuntu
@@ -60,11 +59,6 @@ images:
     octavia_health_manager_init: docker.io/kolla/ubuntu-source-octavia-health-manager:rocky
     openvswitch_vswitchd: docker.io/kolla/centos-source-openvswitch-vswitchd:rocky
   pull_policy: "IfNotPresent"
-  local_registry:
-    active: false
-    exclude:
-      - dep_check
-      - image_repo_sync
 
 bootstrap:
   enabled: true
@@ -124,14 +118,6 @@ network:
     shared: true          # 是否共享网络
 
 dependencies:
-  dynamic:
-    common:
-      local_image_registry:
-        jobs:
-          - heat-image-repo-sync
-        services:
-          - endpoint: node
-            service: local_image_registry
   static:
     api:
       jobs:
@@ -251,10 +237,6 @@ dependencies:
       services:
       - endpoint: internal
         service: oslo_messaging
-    image_repo_sync:
-      services:
-        - endpoint: internal
-          service: local_image_registry
     manage_network:
       services:
         - endpoint: internal
@@ -448,18 +430,6 @@ secrets:
 
 endpoints:
   cluster_domain_suffix: cluster.local
-  local_image_registry:
-    name: docker-registry
-    namespace: docker-registry
-    hosts:
-      default: localhost
-      internal: docker-registry
-      node: localhost
-    host_fqdn_override:
-      default: null
-    port:
-      registry:
-        node: 5000
   oci_image_registry:
     name: oci-image-registry
     namespace: oci-image-registry
@@ -825,13 +795,6 @@ pod:
         limits:
           memory: "1024Mi"
           cpu: "2000m"
-      image_repo_sync:
-        requests:
-          memory: "128Mi"
-          cpu: "100m"
-        limits:
-          memory: "1024Mi"
-          cpu: "2000m"
       manage_network:
         requests:
           memory: "128Mi"
@@ -857,7 +820,6 @@ manifests:
   job_db_init: true
   job_db_sync: true
   job_db_drop: false
-  job_image_repo_sync: true
   job_manage_network: true
   job_rabbit_init: true
   job_ks_endpoints: true

@@ -21,9 +21,6 @@ images:
   # The default tag is a moving "latest" tag: with IfNotPresent a node that
   # already has an older image never pulls the rebuilt one.
   pull_policy: Always
-  local_registry:
-    active: false
-    exclude: []
 
 labels:
   ovn_exporter:

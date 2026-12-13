@@ -44,17 +44,10 @@ images:
     # 依赖服务镜像
     rabbit_init: docker.io/rabbitmq:4.3.5-management                        # RabbitMQ 初始化
     dep_check: quay.io/airshipit/kubernetes-entrypoint:latest-ubuntu_jammy # 依赖检查
-    image_repo_sync: docker.io/docker:28.1.1                              # 镜像仓库同步
 
   # 镜像拉取策略
   pull_policy: "IfNotPresent"
 
-  # 本地镜像仓库配置
-  local_registry:
-    active: false
-    exclude:
-      - dep_check
-      - image_repo_sync
 
 # ════════════════════════════════════════════════════════════════════
 # 2. 节点选择器配置 (Node Selector Labels)
@@ -676,13 +669,6 @@ pod:
         limits:
           memory: "1024Mi"
           cpu: "2000m"
-      image_repo_sync:
-        requests:
-          memory: "128Mi"
-          cpu: "100m"
-        limits:
-          memory: "1024Mi"
-          cpu: "2000m"
 
 # ════════════════════════════════════════════════════════════════════
 # 5. 服务配置 (Service Configuration)
@@ -1191,10 +1177,6 @@ dependencies:
         - endpoint: internal
           service: container
 
-    image_repo_sync:
-      services:
-        - endpoint: internal
-          service: local_image_registry
 
 # ════════════════════════════════════════════════════════════════════
 # 8. 服务端点配置 (Endpoints Configuration)
@@ -1206,20 +1188,6 @@ endpoints:
   # ────────────────────────────────────────────────────────────────────
   # 8.1 基础设施服务端点
   # ────────────────────────────────────────────────────────────────────
-
-  # 本地镜像仓库
-  local_image_registry:
-    name: docker-registry
-    namespace: docker-registry
-    hosts:
-      default: localhost
-      internal: docker-registry
-      node: localhost
-    host_fqdn_override:
-      default: null
-    port:
-      registry:
-        node: 5000
 
   # Keystone 身份认证服务
   identity:
@@ -1530,7 +1498,6 @@ manifests:
   job_db_init: true                           # 数据库初始化任务
   job_db_sync: true                           # 数据库同步任务
   job_db_drop: false                          # 数据库删除任务（默认禁用）
-  job_image_repo_sync: true                   # 镜像仓库同步任务
   job_rabbit_init: true                       # RabbitMQ 初始化任务
   job_ks_endpoints: true                      # Keystone 端点创建任务
   job_ks_service: true                        # Keystone 服务创建任务

@@ -22,9 +22,6 @@ images:
   # The default tags are moving "latest" tags: with IfNotPresent a node that
   # already has an older image never pulls the rebuilt one.
   pull_policy: Always
-  local_registry:
-    active: false
-    exclude: []
 
 labels:
   # Same nodes as the openvswitch daemonset.

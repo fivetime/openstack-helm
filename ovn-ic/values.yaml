@@ -30,13 +30,7 @@ images:
     ovn_ic_sb: quay.io/airshipit/ovn:ubuntu_noble
     ovn_ic: quay.io/airshipit/ovn:ubuntu_noble
     dep_check: quay.io/airshipit/kubernetes-entrypoint:latest-ubuntu_noble
-    image_repo_sync: quay.io/airshipit/docker:27.5.0
   pull_policy: "IfNotPresent"
-  local_registry:
-    active: false
-    exclude:
-      - dep_check
-      - image_repo_sync
 
 labels:
   ovn_ic_nb:
@@ -160,14 +154,7 @@ pod:
       limits:
         memory: "512Mi"
         cpu: "1000m"
-    jobs:
-      image_repo_sync:
-        requests:
-          memory: "128Mi"
-          cpu: "100m"
-        limits:
-          memory: "1024Mi"
-          cpu: "2000m"
+    jobs: {}
 
 secrets:
   oci_image_registry:
@@ -175,18 +162,6 @@ secrets:
 
 endpoints:
   cluster_domain_suffix: cluster.local
-  local_image_registry:
-    name: docker-registry
-    namespace: docker-registry
-    hosts:
-      default: localhost
-      internal: docker-registry
-      node: localhost
-    host_fqdn_override:
-      default: null
-    port:
-      registry:
-        node: 5000
   oci_image_registry:
     name: oci-image-registry
     namespace: oci-image-registry
@@ -262,14 +237,6 @@ endpoints:
         default: 6642
 
 dependencies:
-  dynamic:
-    common:
-      local_image_registry:
-        jobs:
-          - ovn-ic-image-repo-sync
-        services:
-          - endpoint: node
-            service: local_image_registry
   static:
     ovn_ic_nb: null
     ovn_ic_sb: null
@@ -286,10 +253,6 @@ dependencies:
           service: ovn_ic_nb
         - endpoint: internal
           service: ovn_ic_sb
-    image_repo_sync:
-      services:
-        - endpoint: internal
-          service: local_image_registry
 
 manifests:
   configmap_bin: true
@@ -300,7 +263,6 @@ manifests:
   statefulset_ovn_ovsdb_ic_sb: true
   # agent (per-AZ)
   deployment_ovn_ic: true
-  job_image_repo_sync: true
   secret_registry: true
 
 # -- Extra K8s manifests to deploy. Either a list or a map of manifests.

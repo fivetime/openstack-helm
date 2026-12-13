@@ -14,13 +14,8 @@
 release_group: null
 
 images:
-  local_registry:
-    active: false
-    exclude:
-      - image_repo_sync
   pull_policy: IfNotPresent
   tags:
-    image_repo_sync: quay.io/airshipit/docker:27.5.0
     incus: ghcr.io/fivetime/incus@sha256:7c5b6b50c4b189642b69825604b8f2655407ffa95f407f089479dbc8b8bcdea2
 
 labels:
@@ -33,19 +28,7 @@ labels:
     node_selector_value: enabled
 
 dependencies:
-  dynamic:
-    common:
-      local_image_registry:
-        jobs:
-          - incus-image-repo-sync
-        services:
-          - endpoint: node
-            service: local_image_registry
   static:
-    image_repo_sync:
-      services:
-        - endpoint: internal
-          service: local_image_registry
     incus:
       jobs: null
 
@@ -88,14 +71,7 @@ pod:
       requests:
         cpu: 100m
         memory: 256Mi
-    jobs:
-      image_repo_sync:
-        limits:
-          cpu: "2000m"
-          memory: 1024Mi
-        requests:
-          cpu: 100m
-          memory: 128Mi
+    jobs: {}
   security_context:
     incus:
       container:
@@ -124,18 +100,6 @@ secrets:
 
 endpoints:
   cluster_domain_suffix: cluster.local
-  local_image_registry:
-    host_fqdn_override:
-      default: null
-    hosts:
-      default: localhost
-      internal: docker-registry
-      node: localhost
-    name: docker-registry
-    namespace: docker-registry
-    port:
-      registry:
-        node: 5000
   oci_image_registry:
     auth:
       enabled: false
@@ -229,7 +193,6 @@ monitoring:
 manifests:
   configmap_bin: true
   daemonset_incus: true
-  job_image_repo_sync: true
   secret_registry: true
   # Needs incus.metrics.enabled and the monitoring.coreos.com CRDs.
   podmonitor_incus: false

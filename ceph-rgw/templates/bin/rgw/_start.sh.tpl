@@ -58,14 +58,14 @@ check_rgw_key_type || echo "WARNING- RGW key type check failed, continuing"
 if [ ! -e "${RGW_KEYRING}" ]; then
 
   if [ ! -e "${RGW_BOOTSTRAP_KEYRING}" ]; then
-    echo "ERROR- ${RGW_BOOTSTRAP_KEYRING} must exist. You can extract it from your current monitor by running 'ceph auth get client.bootstrap-rgw -o ${RGW_BOOTSTRAP_KEYRING}'"
+    echo "ERROR- ${RGW_BOOTSTRAP_KEYRING} must exist. You can extract it from your current monitor by running 'ceph auth get {{ .Values.conf.rgw_bootstrap.entity }} -o ${RGW_BOOTSTRAP_KEYRING}'"
     exit 1
   fi
 
-  timeout 10 ceph --cluster "${CLUSTER}" --name "client.bootstrap-rgw" --keyring "${RGW_BOOTSTRAP_KEYRING}" health || exit 1
+  timeout 10 ceph --cluster "${CLUSTER}" --name "{{ .Values.conf.rgw_bootstrap.entity }}" --keyring "${RGW_BOOTSTRAP_KEYRING}" health || exit 1
 
   # Generate the RGW key
-  ceph --cluster "${CLUSTER}" --name "client.bootstrap-rgw" --keyring "${RGW_BOOTSTRAP_KEYRING}" auth get-or-create "client.rgw.${RGW_NAME}" osd 'allow rwx' mon 'allow rw' -o "${RGW_KEYRING}"
+  ceph --cluster "${CLUSTER}" --name "{{ .Values.conf.rgw_bootstrap.entity }}" --keyring "${RGW_BOOTSTRAP_KEYRING}" auth get-or-create "client.rgw.${RGW_NAME}" osd 'allow rwx' mon 'allow rw' -o "${RGW_KEYRING}"
   chown ceph. "${RGW_KEYRING}"
   chmod 0600 "${RGW_KEYRING}"
 fi

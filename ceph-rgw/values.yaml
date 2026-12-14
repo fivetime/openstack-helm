@@ -302,6 +302,18 @@ conf:
           [client.bootstrap-rgw]
             key = {{ key }}
             caps mgr = "allow profile bootstrap-rgw"
+  rgw_bootstrap:
+    # NOTE: The cephx user that the storage-init job creates and that a new
+    # RGW pod authenticates as to create its own client.rgw.<pod> key. Its
+    # mon caps are "allow profile bootstrap-rgw", whatever the name. Rook
+    # v1.20 and newer deletes client.bootstrap-rgw on every CephCluster
+    # reconcile (rook/rook#16372); with Rook, set a name that Rook does not
+    # delete, for example client.osh-bootstrap-rgw. The header of
+    # conf.templates.keyring.bootstrap.rgw is rendered with this name. To
+    # change it in a running deployment, delete the ceph-rgw-storage-init
+    # job before the upgrade, so that it runs again and writes the keyring
+    # of the new user before the new RGW pods start.
+    entity: client.bootstrap-rgw
   features:
     rgw: true
   pool:

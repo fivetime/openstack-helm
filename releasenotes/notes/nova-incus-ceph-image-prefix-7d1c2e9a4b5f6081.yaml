@@ -1,0 +1,13 @@
+---
+features:
+  - |
+    Ceph root pools in ``incus_storage.root_pools`` now require an
+    ``image_prefix`` containing ``{node}``. The Incus storage init expands it
+    to the Kubernetes node name and sets ``ceph.rbd.image_prefix`` when it
+    creates the pool, and fails when an existing pool's prefix differs, so
+    Incus daemons sharing one OSD pool keep distinct image caches.
+upgrade:
+  - |
+    Deployments with a ceph root pool must add ``image_prefix`` whose
+    expansion matches the prefix each existing pool already has; a pool
+    without a prefix has to be recreated before the upgrade.

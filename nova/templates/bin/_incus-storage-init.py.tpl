@@ -3,6 +3,7 @@
 import json
 import os
 import pathlib
+import re
 import sys
 import time
 from urllib import parse
@@ -283,6 +284,40 @@ def pool_config(spec):
     return config
 
 
+IMAGE_PREFIX_NODE = "{node}"
+IMAGE_PREFIX_CHARS = re.compile(r"[A-Za-z0-9._-]+")
+
+
+def ceph_image_prefix(name, spec, config):
+    """Return this node's ceph.rbd.image_prefix for a ceph root pool.
+
+    Every compute runs its own Incus daemon against the same OSD pool, and
+    image volumes are named after the image fingerprint. Without a distinct
+    per-server prefix two daemons that cache the same image collide on one
+    RBD image, so the prefix is derived from the Kubernetes node name and a
+    pool without it is refused rather than created or accepted.
+    """
+    template = spec.get("image_prefix")
+    if not isinstance(template, str) or IMAGE_PREFIX_NODE not in template:
+        fail(
+            f"ceph storage pool {name!r} requires image_prefix containing "
+            f"{IMAGE_PREFIX_NODE!r}")
+    node = os.environ.get("NODE_NAME", "")
+    if not node:
+        fail("NODE_NAME is not set; cannot derive the Ceph image prefix")
+    prefix = template.replace(IMAGE_PREFIX_NODE, node)
+    if not IMAGE_PREFIX_CHARS.fullmatch(prefix):
+        fail(
+            f"ceph storage pool {name!r} image prefix {prefix!r} may only "
+            "contain letters, digits, '-', '.' and '_'")
+    configured = config.get("ceph.rbd.image_prefix")
+    if configured is not None and configured != prefix:
+        fail(
+            f"ceph storage pool {name!r} sets config.ceph.rbd.image_prefix "
+            f"{configured!r}, which conflicts with image_prefix {prefix!r}")
+    return prefix
+
+
 def reconcile_pool(client, name, spec, installed_ceph_users):
     if not isinstance(spec, dict):
         fail(f"storage pool {name!r} definition must be an object or null")
@@ -291,6 +326,10 @@ def reconcile_pool(client, name, spec, installed_ceph_users):
     if not driver:
         fail(f"storage pool {name!r} has no driver")
     config = pool_config(spec)
+    if driver == "ceph":
+        # Checked against an existing pool below like every other key, so a
+        # pool created without this node's prefix fails closed.
+        config["ceph.rbd.image_prefix"] = ceph_image_prefix(name, spec, config)
     if driver in {"ceph", "cephext"}:
         keyring_id = spec.get("ceph_keyring") or os.environ.get(
             "INCUS_CEPH_DEFAULT_KEYRING")

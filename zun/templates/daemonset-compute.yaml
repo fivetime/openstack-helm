@@ -25,6 +25,11 @@ limitations under the License.
 {{- $criRootMount = false }}
 {{- end }}
 {{- end }}
+{{- /* Empty switches the probe helper off; unset means Zun's default. */}}
+{{- $probeHelper := "/opt/kubezun/probe" }}
+{{- if hasKey .Values.conf.zun.DEFAULT "probe_helper_path" }}
+{{- $probeHelper = .Values.conf.zun.DEFAULT.probe_helper_path }}
+{{- end }}
 {{- $mounts_zun_compute_init := .Values.pod.mounts.zun_compute.init_container }}
 
 {{- $serviceAccountName := "zun-compute" }}
@@ -158,6 +163,15 @@ spec:
               mountPropagation: HostToContainer
               readOnly: true
             {{- end }}
+            {{- if $probeHelper }}
+            # Zun checks probe_helper_path itself before it mounts the
+            # helper into a container with httpGet or tcpSocket probes;
+            # without the directory in here it never finds it, and those
+            # probes fail.
+            - name: probe-helper
+              mountPath: {{ $probeHelper }}
+              readOnly: true
+            {{- end }}
 
             # ═══════════════════════════════════════════════════════════
             # 网络相关（仅在特定网络驱动下）
@@ -250,6 +264,12 @@ spec:
         - name: cri-root
           hostPath:
             path: {{ $criRoot }}
+            type: DirectoryOrCreate
+        {{- end }}
+        {{- if $probeHelper }}
+        - name: probe-helper
+          hostPath:
+            path: {{ $probeHelper }}
             type: DirectoryOrCreate
         {{- end }}
 

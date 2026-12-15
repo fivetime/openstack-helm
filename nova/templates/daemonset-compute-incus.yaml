@@ -110,6 +110,9 @@ exec:
 {{- if or (contains ":" $poolName) (contains "," $poolName) }}
 {{- fail "root storage pool names cannot contain ':' or ','" }}
 {{- end }}
+{{- if and (eq $pool.driver "ceph") (not (contains "{node}" (toString (default "" $pool.image_prefix)))) }}
+{{- fail (printf "incus_storage.root_pools.%s uses the ceph driver and requires image_prefix containing {node}" $poolName) }}
+{{- end }}
 {{- if has $pool.driver (list "btrfs" "lvm" "zfs") }}
 {{- $resourceClass := printf "CUSTOM_INCUS_STORAGE_POOL_%s_DISK_GB" (regexReplaceAll "[^A-Z0-9_]" (upper $poolName) "_") }}
 {{- $_ := set $rootStoragePoolResourceClasses $poolName $resourceClass }}
@@ -342,6 +345,10 @@ spec:
               value: {{ $hostPaths.lxcfs | quote }}
             - name: INCUS_STORAGE_POOLS
               value: {{ toJson $allStoragePools | quote }}
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
             - name: NOVA_INCUS_STORAGE_POOL
               value: {{ $rootStoragePool | quote }}
             - name: INCUS_PREFLIGHT_PROJECT

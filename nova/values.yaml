@@ -618,6 +618,15 @@ rbd_pool:
 incus_storage:
   init_timeout: 120
   default_root_pool: null
+  # Each compute runs its own Incus daemon. A ceph root pool must set
+  # image_prefix with "{node}", which the storage init expands to the
+  # Kubernetes node name and stores as ceph.rbd.image_prefix, so daemons
+  # sharing one OSD pool never collide on cached image volumes. An existing
+  # pool whose prefix differs fails the init. Example:
+  #   ceph-rootfs:
+  #     driver: ceph
+  #     source: incus-rootfs-rbd-pool
+  #     image_prefix: "prod-{node}"
   root_pools: {}
   boot_from_volume_pools: {}
 

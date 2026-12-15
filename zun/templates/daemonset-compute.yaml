@@ -16,6 +16,15 @@ limitations under the License.
 {{- $envAll := . }}
 
 {{- $mounts_zun_compute := .Values.pod.mounts.zun_compute.zun_compute }}
+{{- $criRoot := trimSuffix "/" (.Values.conf.zun.DEFAULT.cri_root_dir | default "/var/lib/containerd") }}
+{{- $criRootMount := true }}
+{{- if eq .Values.container_runtime.type "docker" }}
+{{- $dockerLib := trimSuffix "/" .Values.container_runtime.docker.library_dir }}
+{{- if or (eq $criRoot $dockerLib) (hasPrefix (printf "%s/" $dockerLib) $criRoot) }}
+{{- /* Already in here, through the docker library mount. */}}
+{{- $criRootMount = false }}
+{{- end }}
+{{- end }}
 {{- $mounts_zun_compute_init := .Values.pod.mounts.zun_compute.init_container }}
 
 {{- $serviceAccountName := "zun-compute" }}
@@ -140,6 +149,15 @@ spec:
             - name: cri-socket
               mountPath: {{ .Values.container_runtime.cri.socket_path }}
             {{- end }}
+            {{- if $criRootMount }}
+            # The CRI driver finds the disk under containerd's root
+            # (cri_root_dir) with findmnt to set capsules' block IO limits;
+            # without the directory in here it cannot, and the limits are off.
+            - name: cri-root
+              mountPath: {{ $criRoot }}
+              mountPropagation: HostToContainer
+              readOnly: true
+            {{- end }}
 
             # ═══════════════════════════════════════════════════════════
             # 网络相关（仅在特定网络驱动下）
@@ -227,6 +245,12 @@ spec:
           hostPath:
             path: {{ .Values.container_runtime.cri.socket_path }}
             type: Socket
+        {{- end }}
+        {{- if $criRootMount }}
+        - name: cri-root
+          hostPath:
+            path: {{ $criRoot }}
+            type: DirectoryOrCreate
         {{- end }}
 
         # ═══════════════════════════════════════════════════════════

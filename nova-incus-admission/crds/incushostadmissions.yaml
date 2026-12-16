@@ -1,0 +1,54 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: incushostadmissions.admission.openstack-incus.io
+spec:
+  group: admission.openstack-incus.io
+  scope: Cluster
+  names:
+    kind: IncusHostAdmission
+    plural: incushostadmissions
+    singular: incushostadmission
+    shortNames: [iha]
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      # The host's agent writes the spec and the controller the status. The
+      # subresource keeps each of them away from the other's part.
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - {name: Admission, type: string, jsonPath: .spec.admission}
+        - {name: Reported, type: date, jsonPath: .spec.time}
+        - {name: Decision, type: string, jsonPath: .status.message}
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          properties:
+            spec:
+              type: object
+              required: [bootID, admission, time]
+              properties:
+                bootID: {type: string, maxLength: 64}
+                admission:
+                  type: string
+                  enum: [quarantined, stale, revoked, admitted]
+                time: {type: string, format: date-time}
+                report:
+                  description: The host report of incus_admission.report.
+                  type: string
+                error: {type: string}
+            status:
+              type: object
+              properties:
+                bootID: {type: string}
+                admit: {type: boolean}
+                time: {type: string, format: date-time}
+                message: {type: string}
+                inService:
+                  description: >-
+                    Whether the Nova service was enabled before Masakari
+                    disabled it.
+                  type: boolean

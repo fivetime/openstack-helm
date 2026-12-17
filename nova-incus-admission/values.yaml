@@ -17,7 +17,8 @@ keystoneSecret: ""
 incus:
   # [incus] project of nova-compute.
   project: default
-  runtimeDir: /run/incus
+  # The host directory of unix.socket.
+  runtimeDir: /var/lib/incus
   admissionDir: /run/openstack-incus
 
 # Needed to admit a host with evacuated Ceph or local roots. The options are

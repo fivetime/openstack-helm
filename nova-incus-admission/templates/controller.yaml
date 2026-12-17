@@ -5,6 +5,7 @@
 {{- range $key, $value := .Values.nodeSelector }}
 {{- $selector = append $selector (printf "%s=%s" $key $value) }}
 {{- end }}
+{{- $idmapFiles := or .Values.idmapRegistry.configMap .Values.idmapRegistry.secret }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -54,13 +55,16 @@ spec:
             - {name: MASAKARI_DISABLE_REASON, value: {{ .Values.masakariDisableReason | quote }}}
             - {name: CINDER_RBD_POOL, value: {{ .Values.ceph.cinderPool | quote }}}
             - {name: CINDER_RBD_CLIENT, value: {{ .Values.ceph.cinderUser | quote }}}
+{{- if .Values.ceph.bareKey }}
+            - {name: CEPH_ARGS, value: "--keyfile /etc/ceph/key"}
+{{- end }}
 {{- if .Values.idmapRegistry.options }}
             - name: IDMAP_REGISTRY_TOOL
               value: {{ printf "python /opt/openstack-incus/openstack-incus-idmap-registry.py %s" (join " " .Values.idmapRegistry.options) | quote }}
 {{- end }}
           volumeMounts:
             - {name: tmp, mountPath: /tmp}
-{{- if .Values.idmapRegistry.secret }}
+{{- if $idmapFiles }}
             - {name: idmap, mountPath: /etc/openstack-incus/idmap, readOnly: true}
 {{- end }}
 {{- if .Values.ceph.configMap }}
@@ -69,11 +73,17 @@ spec:
       volumes:
         - name: tmp
           emptyDir: {}
-{{- if .Values.idmapRegistry.secret }}
+{{- if $idmapFiles }}
         - name: idmap
-          secret:
-            secretName: {{ .Values.idmapRegistry.secret }}
+          projected:
             defaultMode: 0440
+            sources:
+{{- with .Values.idmapRegistry.configMap }}
+              - configMap: {name: {{ . }}}
+{{- end }}
+{{- with .Values.idmapRegistry.secret }}
+              - secret: {name: {{ . }}}
+{{- end }}
 {{- end }}
 {{- if .Values.ceph.configMap }}
         - name: ceph
@@ -87,5 +97,5 @@ spec:
                   name: {{ required "ceph.keyringSecret is required" .Values.ceph.keyringSecret }}
                   items:
                     - key: {{ .Values.ceph.keyringKey }}
-                      path: ceph.client.{{ .Values.ceph.cinderUser }}.keyring
+                      path: {{ .Values.ceph.bareKey | ternary "key" (printf "ceph.client.%s.keyring" .Values.ceph.cinderUser) }}
 {{- end }}

@@ -1,0 +1,77 @@
+# One release serves one driver. Give every driver its own.
+
+# The image has nova_quarantine, the driver's plugin and the clients it needs.
+# Pin it by digest.
+image: ""
+imagePullSecrets: []
+
+driver:
+  # The name that the plugin gives itself: lower case, no dot.
+  name: ""
+  # The plugin, as module:Class.
+  class: ""
+
+# observe: record decisions and change nothing. act: return hosts to service.
+mode: observe
+pollSeconds: 30
+alertAfterSeconds: 900
+
+# Nova's report_interval. With a wrong value every host is held.
+reportInterval: 10
+# Without a gate: how long after its start a boot may still be a return.
+returnSeconds: 600
+
+# The nodes that run this compute service, and the Nova host name of each.
+nodeSelector: {}
+novaHostFormat: "{node}"
+
+# A Secret with the OS_* variables of a Keystone administrator.
+keystoneSecret: ""
+
+# Only for a driver whose nova-compute waits for a token.
+gate:
+  # The directory of the token on the host, the same path in the agent. Two
+  # gated services on one host need one each.
+  dir: ""
+  # The tool in the image. The default is that of nova-quarantine.
+  tool: ""
+
+# Needed if the plugin asks Ceph about the storage of evacuated guests.
+ceph:
+  # Every pool with such storage, separated by commas.
+  pools: ""
+  user: cinder
+  # A ConfigMap with ceph.conf and a Secret with the user's credential under
+  # keyringKey: a keyring file, or only the key if bareKey is true.
+  configMap: ""
+  keyringSecret: ""
+  keyringKey: keyring
+  bareKey: false
+
+# Only if Masakari's [host_failure] service_disable_reason was changed.
+masakariDisableReason: ""
+
+controller:
+  # Settings of the plugin.
+  env: {}
+  # Files of the plugin: {name, mountPath, configMap, secret}; one of the last
+  # two may be left out.
+  files: []
+  # Required: nodes that run no tenant workload, such as the control plane. The
+  # controller has an administrator's credentials, and must not run on a host
+  # that it judges.
+  nodeSelector: {}
+  tolerations: []
+  resources: {}
+
+agent:
+  # Settings of the plugin.
+  env: {}
+  # What the plugin reads on the host: {name, path}, read only and mounted at
+  # the same path. The directory is created if it does not exist.
+  hostPaths: []
+  # The groups that may open what the plugin reads. The agent is root, but
+  # without capabilities it is bound by the mode of a file like anyone else.
+  supplementalGroups: []
+  tolerations: []
+  resources: {}

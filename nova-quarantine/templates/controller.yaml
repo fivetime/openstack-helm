@@ -1,0 +1,100 @@
+{{- include "nova-quarantine.check" . }}
+{{- $selector := list }}
+{{- range $key, $value := .Values.nodeSelector }}
+{{- $selector = append $selector (printf "%s=%s" $key $value) }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-controller
+spec:
+  # Two would only repeat each other's steps, but one is enough: hosts that
+  # are already in service do not need it.
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: &labels
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: controller
+  template:
+    metadata:
+      labels: *labels
+    spec:
+      serviceAccountName: {{ .Release.Name }}-controller
+      imagePullSecrets: {{ toJson .Values.imagePullSecrets }}
+      nodeSelector: {{ toJson .Values.controller.nodeSelector }}
+      tolerations: {{ toJson .Values.controller.tolerations }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: controller
+          image: {{ required "image is required" .Values.image | quote }}
+          command: [python, -m, nova_quarantine.cluster]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources: {{ toJson .Values.controller.resources }}
+          envFrom:
+            - secretRef:
+                name: {{ required "keystoneSecret is required" .Values.keystoneSecret }}
+          env:
+            - {name: HOME, value: /tmp}
+{{- include "nova-quarantine.env" . | trim | nindent 12 }}
+            - {name: MODE, value: {{ .Values.mode | quote }}}
+            - {name: POLL_SECONDS, value: {{ .Values.pollSeconds | quote }}}
+            - {name: ALERT_AFTER_SECONDS, value: {{ .Values.alertAfterSeconds | quote }}}
+            - {name: REPORT_INTERVAL, value: {{ .Values.reportInterval | quote }}}
+            - {name: RETURN_SECONDS, value: {{ .Values.returnSeconds | quote }}}
+            - {name: NODE_SELECTOR, value: {{ join "," $selector | quote }}}
+            - {name: NOVA_HOST_FORMAT, value: {{ .Values.novaHostFormat | quote }}}
+            - {name: MASAKARI_DISABLE_REASON, value: {{ .Values.masakariDisableReason | quote }}}
+            - {name: CEPH_POOLS, value: {{ .Values.ceph.pools | quote }}}
+            - {name: CEPH_USER, value: {{ .Values.ceph.user | quote }}}
+{{- if .Values.ceph.bareKey }}
+            - {name: CEPH_ARGS, value: "--keyfile /etc/ceph/key"}
+{{- end }}
+{{- range $name, $value := .Values.controller.env }}
+            - {name: {{ $name }}, value: {{ $value | quote }}}
+{{- end }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+{{- range .Values.controller.files }}
+            - {name: files-{{ .name }}, mountPath: {{ .mountPath }}, readOnly: true}
+{{- end }}
+{{- if .Values.ceph.configMap }}
+            - {name: ceph, mountPath: /etc/ceph, readOnly: true}
+{{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+{{- range .Values.controller.files }}
+        - name: files-{{ .name }}
+          projected:
+            defaultMode: 0440
+            sources:
+{{- with .configMap }}
+              - configMap: {name: {{ . }}}
+{{- end }}
+{{- with .secret }}
+              - secret: {name: {{ . }}}
+{{- end }}
+{{- end }}
+{{- if .Values.ceph.configMap }}
+        - name: ceph
+          projected:
+            defaultMode: 0440
+            sources:
+              - configMap:
+                  name: {{ .Values.ceph.configMap }}
+                  items: [{key: ceph.conf, path: ceph.conf}]
+              - secret:
+                  name: {{ required "ceph.keyringSecret is required" .Values.ceph.keyringSecret }}
+                  items:
+                    - key: {{ .Values.ceph.keyringKey }}
+                      path: {{ .Values.ceph.bareKey | ternary "key" (printf "ceph.client.%s.keyring" .Values.ceph.user) }}
+{{- end }}

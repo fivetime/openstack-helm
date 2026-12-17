@@ -1,0 +1,20 @@
+# The driver of nova-incus. Image, keystoneSecret and the site's own settings
+# are still needed.
+driver:
+  name: incus
+  class: incus_quarantine:Incus
+
+nodeSelector: {openstack-incus-compute: enabled}
+
+gate:
+  # nova-compute's pod waits for the token here.
+  dir: /run/openstack-incus
+  tool: /usr/local/sbin/openstack-incus-compute-admission
+
+agent:
+  env:
+    # [incus] project of nova-compute.
+    INCUS_PROJECT: default
+    INCUS_SOCKET: /var/lib/incus/unix.socket
+  hostPaths:
+    - {name: incus, path: /var/lib/incus}

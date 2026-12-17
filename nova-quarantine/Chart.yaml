@@ -1,0 +1,7 @@
+apiVersion: v2
+name: nova-quarantine
+description: Returns Nova compute services to work after a reboot or a fence
+type: application
+version: 0.1.0
+# ValidatingAdmissionPolicy is v1, and tokens name the node of their pod.
+kubeVersion: ">=1.32.0-0"

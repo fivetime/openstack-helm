@@ -16,7 +16,7 @@ apiVersion: v2
 name: nova-incus-admission
 description: Admits rebooted Incus computes to Nova from the control plane
 type: application
-version: 2026.2.1
+version: 2026.2.2
 # ValidatingAdmissionPolicy is v1, and tokens name the node of their pod.
 kubeVersion: ">=1.32.0-0"
 maintainers:

@@ -22,23 +22,27 @@ incus:
   admissionDir: /run/openstack-incus
 
 # Needed to admit a host with evacuated Ceph or local roots. The options are
-# those of openstack-incus-idmap-registry.py; the Secret is mounted at
-# /etc/openstack-incus/idmap.
+# those of openstack-incus-idmap-registry.py; the files of the ConfigMap and
+# the Secret are mounted at /etc/openstack-incus/idmap.
 # Name a password file as /etc/openstack-incus/idmap/..data/<key>: the tool
 # refuses symbolic links, as which Kubernetes mounts every key.
 idmapRegistry:
   options: []
+  # For a CA certificate that is not in the Secret.
+  configMap: ""
   secret: ""
 
 # Needed to admit a host with evacuated Cinder roots.
 ceph:
+  # Every pool with Cinder roots, separated by commas.
   cinderPool: ""
   cinderUser: cinder
-  # A ConfigMap with ceph.conf and a Secret with the user's keyring under
-  # keyringKey, which must be in keyring file format.
+  # A ConfigMap with ceph.conf and a Secret with the user's credential under
+  # keyringKey: a keyring file, or only the key if bareKey is true.
   configMap: ""
   keyringSecret: ""
   keyringKey: keyring
+  bareKey: false
 
 # Only if Masakari's [host_failure] service_disable_reason was changed.
 masakariDisableReason: ""

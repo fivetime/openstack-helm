@@ -24,6 +24,8 @@ incus:
 # Needed to admit a host with evacuated Ceph or local roots. The options are
 # those of openstack-incus-idmap-registry.py; the Secret is mounted at
 # /etc/openstack-incus/idmap.
+# Name a password file as /etc/openstack-incus/idmap/..data/<key>: the tool
+# refuses symbolic links, as which Kubernetes mounts every key.
 idmapRegistry:
   options: []
   secret: ""

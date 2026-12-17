@@ -1,0 +1,66 @@
+{{- include "nova-quarantine.check" . }}
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ .Release.Name }}-agent
+spec:
+  selector:
+    matchLabels: &labels
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: agent
+  updateStrategy:
+    rollingUpdate: {maxUnavailable: "100%"}
+  template:
+    metadata:
+      labels: *labels
+    spec:
+      serviceAccountName: {{ .Release.Name }}-agent
+      imagePullSecrets: {{ toJson .Values.imagePullSecrets }}
+      nodeSelector: {{ toJson .Values.nodeSelector }}
+      tolerations: {{ toJson .Values.agent.tolerations }}
+      # A returning host must be able to report before its CNI works.
+      hostNetwork: true
+      securityContext:
+        supplementalGroups: {{ toJson .Values.agent.supplementalGroups }}
+      containers:
+        - name: agent
+          image: {{ required "image is required" .Values.image | quote }}
+          command: [python, -m, nova_quarantine.agent]
+          # Root is needed for the token and for what a plugin reads, such as
+          # the socket of a hypervisor.
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources: {{ toJson .Values.agent.resources }}
+          env:
+            - name: NODE_NAME
+              valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+{{- include "nova-quarantine.env" . | trim | nindent 12 }}
+{{- range $name, $value := .Values.agent.env }}
+            - {name: {{ $name }}, value: {{ $value | quote }}}
+{{- end }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+{{- with .Values.gate.dir }}
+            - {name: gate, mountPath: {{ . }}}
+{{- end }}
+{{- range .Values.agent.hostPaths }}
+            - name: host-{{ .name }}
+              mountPath: {{ .path }}
+              readOnly: true
+              # The host may mount or create it after this pod started.
+              mountPropagation: HostToContainer
+{{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+{{- with .Values.gate.dir }}
+        - name: gate
+          hostPath: {path: {{ . }}, type: DirectoryOrCreate}
+{{- end }}
+{{- range .Values.agent.hostPaths }}
+        - name: host-{{ .name }}
+          hostPath: {path: {{ .path }}, type: DirectoryOrCreate}
+{{- end }}

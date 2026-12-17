@@ -1,0 +1,91 @@
+{{- include "nova-quarantine.check" . }}
+{{- $account := printf "system:serviceaccount:%s:%s" .Release.Namespace .Release.Name }}
+{{- range $role := list "controller" "agent" }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $.Release.Name }}-{{ $role }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $.Release.Name }}-{{ $role }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $.Release.Name }}-{{ $role }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $.Release.Name }}-{{ $role }}
+    namespace: {{ $.Release.Namespace }}
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Name }}-controller
+rules:
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [get, list]
+  - apiGroups: [nova-quarantine.io]
+    resources: [computequarantines]
+    verbs: [get]
+  - apiGroups: [nova-quarantine.io]
+    resources: [computequarantines/status]
+    verbs: [patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Name }}-agent
+rules:
+  # No access to the status, where the decision is.
+  - apiGroups: [nova-quarantine.io]
+    resources: [computequarantines]
+    verbs: [create, patch]
+---
+# Roles cannot limit an account to some objects of the cluster by a pattern.
+# This keeps an agent to the object of its own driver and node, and the
+# controller to those of its own driver.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [nova-quarantine.io]
+        apiVersions: ["*"]
+        resources: [computequarantines, computequarantines/status]
+        operations: [CREATE, UPDATE]
+  matchConditions:
+    - name: accounts
+      expression: >-
+        request.userInfo.username in
+        ["{{ $account }}-agent", "{{ $account }}-controller"]
+  variables:
+    - name: driver
+      expression: '"{{ .Values.driver.name }}."'
+    - name: node
+      expression: >-
+        "authentication.kubernetes.io/node-name" in request.userInfo.extra ?
+        request.userInfo.extra["authentication.kubernetes.io/node-name"] : []
+  validations:
+    - expression: >-
+        request.userInfo.username != "{{ $account }}-agent" ||
+        (size(variables.node) == 1 &&
+        object.metadata.name == variables.driver + variables.node[0])
+      message: an agent may only report its own driver and node
+    - expression: object.metadata.name.startsWith(variables.driver)
+      message: this account belongs to another driver
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  policyName: {{ .Release.Name }}
+  validationActions: [Deny]

@@ -17,6 +17,10 @@ limitations under the License.
 
 {{- $mounts_trove_taskmanager := .Values.pod.mounts.trove_taskmanager.trove_taskmanager }}
 {{- $mounts_trove_taskmanager_init := .Values.pod.mounts.trove_taskmanager.init_container }}
+{{- $etcSources := .Values.pod.etcSources.trove_taskmanager }}
+{{- if .Values.manifests.mariadb_db }}
+{{- $etcSources = append $etcSources (dict "secret" (dict "name" "trove-db-conn")) }}
+{{- end }}
 
 {{- $serviceAccountName := "trove-taskmanager" }}
 {{ tuple $envAll "taskmanager" $serviceAccountName | include "helm-toolkit.snippets.kubernetes_pod_rbac_serviceaccount" }}
@@ -64,14 +68,12 @@ spec:
 {{ tuple $envAll "trove_taskmanager" | include "helm-toolkit.snippets.image" | indent 10 }}
 {{ tuple $envAll $envAll.Values.pod.resources.taskmanager | include "helm-toolkit.snippets.kubernetes_resources" | indent 10 }}
 {{ dict "envAll" $envAll "application" "trove_taskmanager" "container" "trove_taskmanager" | include "helm-toolkit.snippets.kubernetes_container_security_context" | indent 10 }}
-          env:
-{{- with $env := dict "ksUserSecret" .Values.secrets.identity.trove "envAll" $envAll }}
-{{- include "helm-toolkit.snippets.keystone_openrc_env_vars" $env | indent 12 }}
-{{- end }}
           command:
             - trove-taskmanager
             - --config-file
             - /etc/trove/trove.conf
+            - --config-dir
+            - /etc/trove/trove.conf.d
           volumeMounts:
             - name: pod-tmp
               mountPath: /tmp
@@ -81,6 +83,10 @@ spec:
               mountPath: /etc/trove/trove.conf
               subPath: trove.conf
               readOnly: true
+            - name: trove-etc-snippets
+              mountPath: /etc/trove/trove.conf.d/
+              readOnly: true
+{{- dict "enabled" .Values.tls.oslo_db "name" "client-certs" "path" "/etc/mysql/certs" | include "helm-toolkit.snippets.tls_volume_mount" | indent 12 }}
             - name: trove-etc
               mountPath: /etc/trove/trove-guestagent.conf
               subPath: trove-guestagent.conf
@@ -107,5 +113,14 @@ spec:
           secret:
             secretName: trove-etc
             defaultMode: 0444
+        - name: trove-etc-snippets
+{{- if $etcSources }}
+          projected:
+            sources:
+{{ toYaml $etcSources | indent 14 }}
+{{- else }}
+          emptyDir: {}
+{{- end }}
+{{- dict "enabled" .Values.tls.oslo_db "name" "client-certs" "secretName" .Values.secrets.tls.client.trove | include "helm-toolkit.snippets.tls_volume" | indent 8 }}
 {{ if $mounts_trove_taskmanager.volumes }}{{ toYaml $mounts_trove_taskmanager.volumes | indent 8 }}{{ end }}
 {{- end }}

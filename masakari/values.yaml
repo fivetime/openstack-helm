@@ -14,16 +14,16 @@
 images:
   tags:
     bootstrap: quay.io/airshipit/openstack-client:2026.2-ubuntu_resolute
-    db_init: quay.io/airshipit/openstack-client:2026.2-ubuntu_resolute
-    db_sync: quay.io/airshipit/masakari:2026.2-ubuntu_resolute
     db_drop: quay.io/airshipit/openstack-client:2026.2-ubuntu_resolute
+    db_init: quay.io/airshipit/openstack-client:2026.2-ubuntu_resolute
+    dep_check: quay.io/airshipit/kubernetes-entrypoint:latest-ubuntu_noble
     ks_endpoints: quay.io/airshipit/openstack-client:2026.2-ubuntu_resolute
     ks_service: quay.io/airshipit/openstack-client:2026.2-ubuntu_resolute
     ks_user: quay.io/airshipit/openstack-client:2026.2-ubuntu_resolute
     masakari_api: quay.io/airshipit/masakari:2026.2-ubuntu_resolute
+    masakari_db_sync: quay.io/airshipit/masakari:2026.2-ubuntu_resolute
     masakari_engine: quay.io/airshipit/masakari:2026.2-ubuntu_resolute
     masakari_host_monitor: quay.io/airshipit/masakari-monitors:2026.2-ubuntu_resolute
-    masakari_process_monitor: quay.io/airshipit/masakari-monitors:2026.2-ubuntu_resolute
     masakari_instance_monitor: quay.io/airshipit/masakari-monitors:2026.2-ubuntu_resolute
     masakari_introspective_instance_monitor: quay.io/airshipit/masakari-monitors:2026.2-ubuntu_resolute
     # The Incus monitor needs an image built from a masakari-monitors tree
@@ -31,8 +31,8 @@ images:
     # commands.
     masakari_incus_exporter: quay.io/airshipit/masakari-monitors:2026.2-ubuntu_resolute
     masakari_incus_notifier: quay.io/airshipit/masakari-monitors:2026.2-ubuntu_resolute
+    masakari_process_monitor: quay.io/airshipit/masakari-monitors:2026.2-ubuntu_resolute
     rabbit_init: docker.io/rabbitmq:4.3.7-management
-    dep_check: quay.io/airshipit/kubernetes-entrypoint:latest-ubuntu_noble
   pull_policy: "IfNotPresent"
 
 labels:
@@ -272,6 +272,22 @@ dependencies:
       services:
         - endpoint: internal
           service: identity
+      custom_resources:
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: masakari-masakari
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: Endpoint
+          name: masakari-instance-ha
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: Service
+          name: masakari-instance-ha
+          conditions:
+            - type: Ready
     masakari_engine:
       jobs:
         - masakari-db-sync
@@ -281,6 +297,22 @@ dependencies:
       services:
         - endpoint: internal
           service: identity
+      custom_resources:
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: masakari-masakari
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: Endpoint
+          name: masakari-instance-ha
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: Service
+          name: masakari-instance-ha
+          conditions:
+            - type: Ready
     masakari_instance_monitor:
       jobs:
         - masakari-ks-user
@@ -291,6 +323,22 @@ dependencies:
           service: identity
         - endpoint: internal
           service: instance_ha
+      custom_resources:
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: masakari-masakari
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: Endpoint
+          name: masakari-instance-ha
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: Service
+          name: masakari-instance-ha
+          conditions:
+            - type: Ready
     masakari_introspective_instance_monitor:
       jobs:
         - masakari-ks-user
@@ -301,6 +349,22 @@ dependencies:
           service: identity
         - endpoint: internal
           service: instance_ha
+      custom_resources:
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: masakari-masakari
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: Endpoint
+          name: masakari-instance-ha
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: Service
+          name: masakari-instance-ha
+          conditions:
+            - type: Ready
     masakari_process_monitor:
       jobs:
         - masakari-ks-user
@@ -311,6 +375,22 @@ dependencies:
           service: identity
         - endpoint: internal
           service: instance_ha
+      custom_resources:
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: masakari-masakari
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: Endpoint
+          name: masakari-instance-ha
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: Service
+          name: masakari-instance-ha
+          conditions:
+            - type: Ready
     db_init:
       services:
         - endpoint: internal
@@ -555,6 +635,13 @@ pod:
       masakari_db_sync:
         volumeMounts:
         volumes:
+  # -- This allows users to add Kubernetes Projected Volumes to be mounted at /etc/masakari/masakari.conf.d/
+  ## This is a list of projected volume source objects for each deployment/statefulset/daemonset/cronjob
+  ## https://kubernetes.io/docs/concepts/storage/projected-volumes/
+  etcSources:
+    masakari_api: []
+    masakari_engine: []
+    masakari_db_sync: []
   resources:
     enabled: false
     masakari_api:
@@ -711,17 +798,21 @@ conf:
     database:
       max_retries: -1
       # -- Database connection URI. When empty the URI is auto-generated
-      ## from endpoints.oslo_db. Set to null to disable auto-generation,
-      ## e.g. when using an operator such as mariadb-operator that supplies
-      ## the connection string via a mounted configuration snippet.
+      ## from endpoints.oslo_db, unless manifests.mariadb_db is enabled, in
+      ## which case the connection comes from the masakari-db-conn secret that
+      ## the Connection resource writes. Set to null to disable
+      ## auto-generation, e.g. when using an operator such as
+      ## mariadb-operator that supplies the connection string via a mounted
+      ## configuration snippet.
       connection: ""
     oslo_concurrency:
       lock_path: /var/lock
     # Connection string is evaluated though the endpoints for taskflow.
     taskflow:
       # -- Taskflow persistence connection URI. When empty the URI is
-      ## auto-generated from endpoints.oslo_db. Set to null to disable
-      ## auto-generation.
+      ## auto-generated from endpoints.oslo_db, unless manifests.mariadb_db
+      ## is enabled, in which case it comes from the masakari-db-conn secret
+      ## too. Set to null to disable auto-generation.
       connection: ""
     wsgi:
       api_paste_config: /etc/masakari/api-paste.ini
@@ -831,9 +922,8 @@ mariadb_db:
   ## The User and Connection resources read it from here.
   password_secret:
     # -- Render the secret from endpoints.oslo_db.auth.masakari.password. Set
-    ## to false to use a secret that already exists. The service config is
-    ## still rendered from endpoints.oslo_db.auth.masakari.password, so the
-    ## secret must hold the same password.
+    ## to false to use a secret that already exists, such as one synced from
+    ## an external secret store.
     create: true
     name: masakari-db-password
     key: password
@@ -858,9 +948,9 @@ manifests:
   ## of running the ks_user, ks_service and ks_endpoints jobs. Those three must
   ## be disabled: both paths write the same user's password and race on the
   ## same catalog entry.
-  identity_entities: false
+  identity_entities: true
   job_bootstrap: true
-  job_ks_user: true
+  job_ks_user: false
   job_db_sync: true
   job_db_init: false
   # -- Render the MariaDB Database/User/Grant/Connection custom resources
@@ -868,8 +958,8 @@ manifests:
   ## db-init job. Mutually exclusive with job_db_init.
   mariadb_db: true
   job_db_drop: false
-  job_ks_endpoints: true
-  job_ks_service: true
+  job_ks_endpoints: false
+  job_ks_service: false
   deployment_api: true
   # NOTE: The engine runs as a StatefulSet because masakari's RPC service
   # consumes from a per-server `<topic>.<host>` queue named after its host,

@@ -152,6 +152,21 @@ pod:
       trove_db_sync:
         volumeMounts:
         volumes:
+    trove_bootstrap:
+      init_container: null
+      trove_bootstrap:
+        volumeMounts:
+        volumes:
+  # -- This allows users to add Kubernetes Projected Volumes to be mounted at /etc/trove/trove.conf.d/
+  ## This is a list of projected volume source objects for each deployment/statefulset/daemonset/cronjob
+  ## https://kubernetes.io/docs/concepts/storage/projected-volumes/
+  etcSources:
+    trove_api: []
+    trove_conductor: []
+    trove_taskmanager: []
+    trove_db_purge: []
+    trove_db_sync: []
+    trove_bootstrap: []
   replicas:
     api: 1
     conductor: 1
@@ -349,9 +364,12 @@ conf:
       network_isolation: true
     database:
       # -- Database connection URI. When empty the URI is auto-generated
-      ## from endpoints.oslo_db. Set to null to disable auto-generation,
-      ## e.g. when using an operator such as mariadb-operator that supplies
-      ## the connection string via a mounted configuration snippet.
+      ## from endpoints.oslo_db, unless manifests.mariadb_db is enabled, in
+      ## which case the connection comes from the trove-db-conn secret that
+      ## the Connection resource writes. Set to null to disable
+      ## auto-generation, e.g. when using an operator such as
+      ## mariadb-operator that supplies the connection string via a mounted
+      ## configuration snippet.
       connection: ""
     keystone_authtoken:
       auth_type: password
@@ -504,6 +522,17 @@ dependencies:
           service: identity
         - endpoint: internal
           service: oslo_messaging
+      custom_resources:
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: trove-trove
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: Endpoint
+          name: trove-database
+          conditions:
+            - type: Ready
     conductor:
       jobs:
         - trove-db-sync
@@ -516,6 +545,12 @@ dependencies:
           service: identity
         - endpoint: internal
           service: oslo_messaging
+      custom_resources:
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: trove-trove
+          conditions:
+            - type: Ready
     taskmanager:
       jobs:
         - trove-db-sync
@@ -528,6 +563,12 @@ dependencies:
           service: identity
         - endpoint: internal
           service: oslo_messaging
+      custom_resources:
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: trove-trove
+          conditions:
+            - type: Ready
     db_drop:
       services:
         - endpoint: internal
@@ -882,9 +923,8 @@ mariadb_db:
   ## The User and Connection resources read it from here.
   password_secret:
     # -- Render the secret from endpoints.oslo_db.auth.trove.password. Set
-    ## to false to use a secret that already exists. The service config is
-    ## still rendered from endpoints.oslo_db.auth.trove.password, so the
-    ## secret must hold the same password.
+    ## to false to use a secret that already exists, such as one synced from
+    ## an external secret store.
     create: true
     name: trove-db-password
     key: password
@@ -924,10 +964,10 @@ manifests:
   ## of running the ks_user, ks_service and ks_endpoints jobs. Those three must
   ## be disabled: both paths write the same user's password and race on the
   ## same catalog entry.
-  identity_entities: false
-  job_ks_endpoints: true
-  job_ks_service: true
-  job_ks_user: true
+  identity_entities: true
+  job_ks_endpoints: false
+  job_ks_service: false
+  job_ks_user: false
   job_rabbit_init: false
   # -- Declare this chart's messaging vhost, account and permissions
   ## as RabbitMQ custom resources reconciled by the rabbitmq chart's

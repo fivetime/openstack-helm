@@ -120,6 +120,16 @@ osh_keystone_federation_image: quay.io/airshipit/ubuntu:noble
 osh_keystone_federation_cluster_domain: cluster.local
 osh_keystone_federation_password: alice-password
 
+# External keystone test defaults (playbooks/deploy-keystone-external.yaml)
+# The namespace of the Keystone that plays the external one, with its
+# MariaDB, Memcached and RabbitMQ, and the override files of the keystone
+# release in osh_namespace that runs only the identity controller. The job
+# overrides are not used for that release: gateway.yaml, for example, would
+# route the public name to it.
+osh_keystone_external_namespace: external
+osh_keystone_external_values_overrides:
+  - "external-keystone.yaml"
+
 # Octavia defaults
 osh_octavia_lb_subnet: "172.31.0.0/24"
 osh_octavia_lb_subnet_start: "172.31.0.2"
@@ -127,6 +137,9 @@ osh_octavia_lb_subnet_end: "172.31.0.200"
 osh_octavia_amphora_image_name: "amphora-x64-haproxy-ubuntu-jammy"
 osh_octavia_amphora_image_file: "test-only-amphora-x64-haproxy-ubuntu-jammy.qcow2"
 osh_octavia_amphora_image_url: "https://tarballs.opendev.org/openstack/octavia/test-images/test-only-amphora-x64-haproxy-ubuntu-jammy.qcow2"
+# Extra Glance properties for the amphora image, e.g. hw_firmware_type: uefi
+# for images that only boot with UEFI.
+osh_octavia_amphora_image_properties: {}
 osh_octavia_test_image_name: "Ubuntu Jammy Minimal"
 osh_octavia_test_image_file: "ubuntu-22.04-minimal-cloudimg-amd64.img"
 osh_octavia_test_image_url: "https://cloud-images.ubuntu.com/minimal/releases/jammy/release/ubuntu-22.04-minimal-cloudimg-amd64.img"

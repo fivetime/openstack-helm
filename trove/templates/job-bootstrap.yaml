@@ -23,5 +23,27 @@ helm.sh/hook-weight: "5"
 {{- if .Values.pod.tolerations.trove.enabled -}}
 {{- $_ := set $bootstrapJob "tolerationsEnabled" true -}}
 {{- end -}}
+{{- /* The script reads trove.conf and, as the services do, the snippets in
+trove.conf.d: with manifests.mariadb_db that is where the database connection
+is. */}}
+{{- $mounts := .Values.pod.mounts.trove_bootstrap.trove_bootstrap }}
+{{- $etcSources := .Values.pod.etcSources.trove_bootstrap }}
+{{- if .Values.manifests.mariadb_db }}
+{{- $etcSources = append $etcSources (dict "secret" (dict "name" "trove-db-conn")) }}
+{{- end }}
+{{- $snippets := dict "name" "trove-etc-snippets" }}
+{{- if $etcSources }}
+{{- $_ := set $snippets "projected" (dict "sources" $etcSources) }}
+{{- else }}
+{{- $_ := set $snippets "emptyDir" dict }}
+{{- end }}
+{{- $volumeMounts := list (dict "name" "trove-etc-snippets" "mountPath" "/etc/trove/trove.conf.d/" "readOnly" true) }}
+{{- $volumes := list $snippets }}
+{{- if .Values.tls.oslo_db }}
+{{- $volumeMounts = concat $volumeMounts (dict "enabled" true "name" "client-certs" "path" "/etc/mysql/certs" | include "helm-toolkit.snippets.tls_volume_mount" | fromYamlArray) }}
+{{- $volumes = concat $volumes (dict "enabled" true "name" "client-certs" "secretName" .Values.secrets.tls.client.trove | include "helm-toolkit.snippets.tls_volume" | fromYamlArray) }}
+{{- end }}
+{{- $_ := set $bootstrapJob "podVolMounts" (concat $volumeMounts ($mounts.volumeMounts | default list)) }}
+{{- $_ := set $bootstrapJob "podVols" (concat $volumes ($mounts.volumes | default list)) }}
 {{ $bootstrapJob | include "helm-toolkit.manifests.job_bootstrap" }}
 {{- end }}

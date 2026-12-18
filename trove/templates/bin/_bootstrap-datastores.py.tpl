@@ -176,5 +176,8 @@ def main(path, check):
 if __name__ == '__main__':
     args = [a for a in sys.argv[1:] if a != '--check']
     cfg.parse_args(['trove-bootstrap', '--config-file',
-                    os.environ.get('TROVE_CONF', '/etc/trove/trove.conf')])
+                    os.environ.get('TROVE_CONF', '/etc/trove/trove.conf'),
+                    '--config-dir',
+                    os.environ.get('TROVE_CONF_DIR',
+                                   '/etc/trove/trove.conf.d')])
     main(args[0], '--check' in sys.argv[1:])

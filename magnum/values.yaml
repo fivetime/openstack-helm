@@ -110,9 +110,12 @@ conf:
     database:
       max_retries: -1
       # -- Database connection URI. When empty the URI is auto-generated
-      ## from endpoints.oslo_db. Set to null to disable auto-generation,
-      ## e.g. when using an operator such as mariadb-operator that supplies
-      ## the connection string via a mounted configuration snippet.
+      ## from endpoints.oslo_db, unless manifests.mariadb_db is enabled, in
+      ## which case the connection comes from the magnum-db-conn secret that
+      ## the Connection resource writes. Set to null to disable
+      ## auto-generation, e.g. when using an operator such as
+      ## mariadb-operator that supplies the connection string via a mounted
+      ## configuration snippet.
       connection: ""
     trust:
       trustee_domain_name: null
@@ -241,6 +244,17 @@ dependencies:
           service: key_manager
         - endpoint: internal
           service: orchestration
+      custom_resources:
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: magnum-magnum
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: Endpoint
+          name: magnum-container-infra
+          conditions:
+            - type: Ready
     conductor:
       jobs:
         - magnum-db-sync
@@ -259,6 +273,17 @@ dependencies:
           service: key_manager
         - endpoint: internal
           service: orchestration
+      custom_resources:
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: magnum-magnum
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: Endpoint
+          name: magnum-container-infra
+          conditions:
+            - type: Ready
     db_drop:
       services:
         - endpoint: internal
@@ -523,6 +548,13 @@ pod:
       magnum_db_sync:
         volumeMounts:
         volumes:
+  # -- This allows users to add Kubernetes Projected Volumes to be mounted at /etc/magnum/magnum.conf.d/
+  ## This is a list of projected volume source objects for each deployment/statefulset/daemonset/cronjob
+  ## https://kubernetes.io/docs/concepts/storage/projected-volumes/
+  etcSources:
+    magnum_api: []
+    magnum_conductor: []
+    magnum_db_sync: []
   replicas:
     api: 1
     conductor: 1
@@ -645,9 +677,8 @@ mariadb_db:
   ## The User and Connection resources read it from here.
   password_secret:
     # -- Render the secret from endpoints.oslo_db.auth.magnum.password. Set
-    ## to false to use a secret that already exists. The service config is
-    ## still rendered from endpoints.oslo_db.auth.magnum.password, so the
-    ## secret must hold the same password.
+    ## to false to use a secret that already exists, such as one synced from
+    ## an external secret store.
     create: true
     name: magnum-db-password
     key: password
@@ -683,11 +714,11 @@ manifests:
   ## of running the ks_user, ks_service and ks_endpoints jobs. Those three must
   ## be disabled: both paths write the same user's password and race on the
   ## same catalog entry.
-  identity_entities: false
-  job_ks_endpoints: true
-  job_ks_service: true
+  identity_entities: true
+  job_ks_endpoints: false
+  job_ks_service: false
   job_ks_user_domain: true
-  job_ks_user: true
+  job_ks_user: false
   job_rabbit_init: false
   # -- Declare this chart's messaging vhost, account and permissions
   ## as RabbitMQ custom resources reconciled by the rabbitmq chart's

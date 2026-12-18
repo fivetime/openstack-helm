@@ -609,10 +609,11 @@ conf:
       # because every pod would register under the same host name and compete
       # for the same RPC queue, periodic tasks, and (without a Tooz coordination
       # backend plus `[DEFAULT] cluster`) uncoordinated locks. To scale
-      # `cinder-volume` beyond one replica, set this to null/empty and enable
-      # `manifests.statefulset_volume: true`; the StatefulSet gives each pod a
-      # stable, unique hostname (cinder-volume-0, cinder-volume-1, ...) that is
-      # used as the host value.
+      # `cinder-volume` beyond one replica, set this to null/empty; the
+      # StatefulSet gives each pod a stable, unique hostname (cinder-volume-0,
+      # cinder-volume-1, ...) that is used as the host value. Existing volumes
+      # keep the old host, so on a running cloud move them with
+      # `cinder-manage volume update_host` after the change.
       host: cinder-volume-worker
       # NOTE(portdirect): the bind port should not be defined, and is manipulated
       # via the endpoints section.
@@ -898,6 +899,32 @@ dependencies:
           service: oslo_db
         - endpoint: internal
           service: identity
+      custom_resources:
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: cinder-cinder
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: cinder-nova
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: cinder-swift
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: cinder-service
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: Endpoint
+          name: cinder-volumev3
+          conditions:
+            - type: Ready
     backup:
       jobs:
         - cinder-db-sync
@@ -911,6 +938,32 @@ dependencies:
           service: identity
         - endpoint: internal
           service: volumev3
+      custom_resources:
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: cinder-cinder
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: cinder-nova
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: cinder-swift
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: cinder-service
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: Endpoint
+          name: cinder-volumev3
+          conditions:
+            - type: Ready
     backup_storage_init:
       jobs: null
     bootstrap:
@@ -952,6 +1005,32 @@ dependencies:
           service: oslo_db
         - endpoint: internal
           service: identity
+      custom_resources:
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: cinder-cinder
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: cinder-nova
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: cinder-swift
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: cinder-service
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: Endpoint
+          name: cinder-volumev3
+          conditions:
+            - type: Ready
     ks_endpoints:
       jobs:
         - cinder-ks-service
@@ -982,6 +1061,32 @@ dependencies:
           service: identity
         - endpoint: internal
           service: volumev3
+      custom_resources:
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: cinder-cinder
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: cinder-nova
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: cinder-swift
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: cinder-service
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: Endpoint
+          name: cinder-volumev3
+          conditions:
+            - type: Ready
     storage_init:
       jobs: null
     tests:
@@ -1002,6 +1107,32 @@ dependencies:
           service: identity
         - endpoint: internal
           service: volumev3
+      custom_resources:
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: cinder-cinder
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: cinder-nova
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: cinder-swift
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: cinder-service
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: Endpoint
+          name: cinder-volumev3
+          conditions:
+            - type: Ready
     volume_usage_audit:
       jobs:
         - cinder-db-sync
@@ -1014,6 +1145,32 @@ dependencies:
           service: identity
         - endpoint: internal
           service: volumev3
+      custom_resources:
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: cinder-cinder
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: cinder-nova
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: cinder-swift
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: cinder-service
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: Endpoint
+          name: cinder-volumev3
+          conditions:
+            - type: Ready
     create_internal_tenant:
       services:
         - endpoint: internal
@@ -1342,19 +1499,18 @@ manifests:
   deployment_api: true
   deployment_backup: true
   deployment_scheduler: true
-  deployment_volume: true
-  # NOTE: When `statefulset_volume` is enabled, the `deployment_volume`
-  # manifest is automatically disabled. The StatefulSet gives each pod a
-  # stable, unique hostname (cinder-volume-0, cinder-volume-1, ...) which is
-  # required to scale `cinder-volume` beyond one replica. Also set
-  # `conf.cinder.DEFAULT.host` to null/empty so each pod uses its own pod
-  # name as the host value.
   # -- Declare this chart's messaging vhost, account and permissions
   ## as RabbitMQ custom resources reconciled by the rabbitmq chart's
   ## topology controller, instead of running the rabbit_init job. The
   ## two are mutually exclusive.
   rabbitmq_topology: true
-  statefulset_volume: false
+  # NOTE: cinder-volume runs as a StatefulSet. It gives each pod a stable,
+  # unique hostname (cinder-volume-0, cinder-volume-1, ...) which is
+  # required to scale `cinder-volume` beyond one replica. Also set
+  # `conf.cinder.DEFAULT.host` to null/empty so each pod uses its own pod
+  # name as the host value. This also renders the headless service the
+  # hostnames are published through. Set to false to not run cinder-volume.
+  statefulset_volume: true
   job_backup_storage_init: true
   job_bootstrap: true
   job_clean: true
@@ -1372,10 +1528,10 @@ manifests:
   ## instead of running the ks_user, ks_service and ks_endpoints jobs. Those
   ## three must be disabled: both paths write the same user's password and
   ## race on the same catalog entry.
-  identity_entities: false
-  job_ks_endpoints: true
-  job_ks_service: true
-  job_ks_user: true
+  identity_entities: true
+  job_ks_endpoints: false
+  job_ks_service: false
+  job_ks_user: false
   job_storage_init: true
   pdb_api: true
   pod_rally_test: true

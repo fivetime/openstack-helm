@@ -268,6 +268,22 @@ dependencies:
           service: identity
         - endpoint: internal
           service: oslo_messaging
+      custom_resources:
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: User
+          name: cyborg-cyborg
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: Endpoint
+          name: cyborg-accelerator
+          conditions:
+            - type: Ready
+        - apiVersion: keystone.osh.openstack.org/v1alpha1
+          kind: Service
+          name: cyborg-accelerator
+          conditions:
+            - type: Ready
     conductor:
       jobs:
         - cyborg-db-sync
@@ -376,6 +392,13 @@ pod:
             subPath: env.py
             readOnly: true
         volumes:
+  # -- This allows users to add Kubernetes Projected Volumes to be mounted at /etc/cyborg/cyborg.conf.d/
+  ## This is a list of projected volume source objects for each deployment/statefulset/daemonset/cronjob
+  ## https://kubernetes.io/docs/concepts/storage/projected-volumes/
+  etcSources:
+    cyborg_api: []
+    cyborg_conductor: []
+    cyborg_db_sync: []
   replicas:
     api: 3
     conductor: 3
@@ -499,9 +522,12 @@ conf:
       api_workers: 3
     database:
       # -- Database connection URI. When empty the URI is auto-generated
-      ## from endpoints.oslo_db. Set to null to disable auto-generation,
-      ## e.g. when using an operator such as mariadb-operator that supplies
-      ## the connection string via a mounted configuration snippet.
+      ## from endpoints.oslo_db, unless manifests.mariadb_db is enabled, in
+      ## which case the connection comes from the cyborg-db-conn secret that
+      ## the Connection resource writes. Set to null to disable
+      ## auto-generation, e.g. when using an operator such as
+      ## mariadb-operator that supplies the connection string via a mounted
+      ## configuration snippet.
       connection: ""
     service_catalog:
       auth_type: password
@@ -656,9 +682,8 @@ mariadb_db:
   ## The User and Connection resources read it from here.
   password_secret:
     # -- Render the secret from endpoints.oslo_db.auth.cyborg.password. Set
-    ## to false to use a secret that already exists. The service config is
-    ## still rendered from endpoints.oslo_db.auth.cyborg.password, so the
-    ## secret must hold the same password.
+    ## to false to use a secret that already exists, such as one synced from
+    ## an external secret store.
     create: true
     name: cyborg-db-password
     key: password
@@ -696,10 +721,10 @@ manifests:
   ## of running the ks_user, ks_service and ks_endpoints jobs. Those three must
   ## be disabled: both paths write the same user's password and race on the
   ## same catalog entry.
-  identity_entities: false
-  job_ks_endpoints: true
-  job_ks_service: true
-  job_ks_user: true
+  identity_entities: true
+  job_ks_endpoints: false
+  job_ks_service: false
+  job_ks_user: false
   job_rabbit_init: false
   # -- Declare this chart's messaging vhost, account and permissions
   ## as RabbitMQ custom resources reconciled by the rabbitmq chart's

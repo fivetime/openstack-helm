@@ -35,6 +35,10 @@ rules:
   - apiGroups: [nova-quarantine.io]
     resources: [computequarantines/status]
     verbs: [patch]
+  # Of the fencing controller, where it is deployed. Read only.
+  - apiGroups: [nova-quarantine.io]
+    resources: [hostfences]
+    verbs: [get, list]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole

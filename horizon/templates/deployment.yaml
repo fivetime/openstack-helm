@@ -154,9 +154,11 @@ spec:
               mountPath: /etc/openstack-dashboard/local_settings
               subPath: local_settings
               readOnly: true
+            {{- if $etcSources }}
             - name: horizon-local-settings-d
               mountPath: /etc/openstack-dashboard/local_settings.d/
               readOnly: true
+            {{- end }}
             {{- range $key, $value := $envAll.Values.conf.horizon.custom_panels }}
             {{- $customPanelsFile := printf "/etc/openstack-dashboard/custom_panels/%s.py" $key }}
             - name: horizon-etc
@@ -210,14 +212,12 @@ spec:
           secret:
             secretName: horizon-etc
             defaultMode: 0444
-        - name: horizon-local-settings-d
 {{- if $etcSources }}
+        - name: horizon-local-settings-d
           projected:
             defaultMode: 0444
             sources:
 {{ toYaml $etcSources | indent 14 }}
-{{- else }}
-          emptyDir: {}
 {{- end }}
         {{- if .Values.manifests.configmap_logo }}
         - name: horizon-logo

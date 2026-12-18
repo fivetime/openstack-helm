@@ -1,0 +1,7 @@
+---
+horizon:
+  - |
+    Do not mount an empty volume over local_settings.d when no settings source
+    is configured, and skip linking the snippets when the image already links
+    that directory into site-packages.
+...

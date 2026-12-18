@@ -73,9 +73,11 @@ spec:
             mountPath: /etc/openstack-dashboard/local_settings
             subPath: local_settings
             readOnly: true
+          {{- if $etcSources }}
           - name: horizon-local-settings-d
             mountPath: /etc/openstack-dashboard/local_settings.d/
             readOnly: true
+          {{- end }}
           - name: horizon-bin
             mountPath: /tmp/db-sync.sh
             subPath: db-sync.sh
@@ -91,14 +93,12 @@ spec:
         secret:
           secretName: horizon-etc
           defaultMode: 0444
-      - name: horizon-local-settings-d
 {{- if $etcSources }}
+      - name: horizon-local-settings-d
         projected:
           defaultMode: 0444
           sources:
 {{ toYaml $etcSources | indent 12 }}
-{{- else }}
-        emptyDir: {}
 {{- end }}
       - name: horizon-bin
         configMap:

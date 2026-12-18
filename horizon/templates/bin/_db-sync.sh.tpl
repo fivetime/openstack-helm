@@ -21,6 +21,8 @@ rm -f ${SITE_PACKAGES_ROOT}/openstack_dashboard/local/local_settings.py
 ln -s /etc/openstack-dashboard/local_settings ${SITE_PACKAGES_ROOT}/openstack_dashboard/local/local_settings.py
 for snippet in /etc/openstack-dashboard/local_settings.d/*.py; do
   [ -e "${snippet}" ] || continue
+  # An image may already link local_settings.d to this directory.
+  [ "${snippet}" -ef "${SITE_PACKAGES_ROOT}/openstack_dashboard/local/local_settings.d/$(basename "${snippet}")" ] && continue
   ln -sf "${snippet}" "${SITE_PACKAGES_ROOT}/openstack_dashboard/local/local_settings.d/$(basename "${snippet}")"
 done
 

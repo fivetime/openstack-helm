@@ -24,6 +24,8 @@ function start () {
   ln -s  ${SITE_PACKAGES_ROOT}/openstack_dashboard/conf/default_policies  /etc/openstack-dashboard/default_policies
   for snippet in /etc/openstack-dashboard/local_settings.d/*.py; do
     [ -e "${snippet}" ] || continue
+    # An image may already link local_settings.d to this directory.
+    [ "${snippet}" -ef "${SITE_PACKAGES_ROOT}/openstack_dashboard/local/local_settings.d/$(basename "${snippet}")" ] && continue
     ln -sf "${snippet}" "${SITE_PACKAGES_ROOT}/openstack_dashboard/local/local_settings.d/$(basename "${snippet}")"
   done
   {{- range $key, $value := .Values.conf.horizon.custom_panels }}

@@ -548,6 +548,7 @@ conf:
       exit-on-reload: false
       hook-master-start: unix_signal:15 gracefully_kill_them_all
       lazy-apps: true
+      listen: 1024
       log-x-forwarded-for: true
       master: true
       need-app: true

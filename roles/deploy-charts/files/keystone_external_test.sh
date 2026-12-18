@@ -43,7 +43,7 @@ roles=$(openstack role assignment list --names \
     --user placement --user-domain service \
     --project service --project-domain service \
     -f value -c Role | sort | xargs)
-test "${roles}" = "admin member"
+test "${roles}" = "admin"
 
 openstack service show placement
 interfaces=$(openstack endpoint list --service placement --region RegionOne \

@@ -27,7 +27,7 @@ host with evacuated guests is refused.
 
 - `mode: observe`, the default, publishes decisions and changes nothing.
   `mode: act` returns hosts to service. Never run two controllers in `act` for
-  one compute service, also not one of nova-incus-admission.
+  one compute service.
 - Helm installs the CRD once and never upgrades it. Apply `crds/` by hand
   before an upgrade that changes it: an old one silently drops new fields.
 - Not tested yet: a power cut, a real Masakari, and a driver without a gate on

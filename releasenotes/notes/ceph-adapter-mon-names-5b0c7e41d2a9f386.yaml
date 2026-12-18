@@ -1,0 +1,6 @@
+---
+ceph-adapter:
+  - |
+    Fix the generated mon_host when a Rook mon has a name of more than one
+    character, such as an external mon.
+...

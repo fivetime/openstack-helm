@@ -42,8 +42,9 @@ if [ -z "${MON_ENDPOINTS_RAW}" ]; then
   exit 1
 fi
 
-# Remove mon identifiers (a=, b=, c=, etc.)
-MON_HOST=$(echo "${MON_ENDPOINTS_RAW}" | sed 's/[a-z]=//g')
+# Remove mon identifiers (a=, b=, ext1=, etc.). A name may have several
+# characters: one left in mon_host makes every client fail with EINVAL.
+MON_HOST=$(echo "${MON_ENDPOINTS_RAW}" | sed -E 's/(^|,)[^,=]*=/\1/g')
 echo "Discovered mon_host: ${MON_HOST}"
 
 {{- else if eq .Values.cluster.mode "external" }}

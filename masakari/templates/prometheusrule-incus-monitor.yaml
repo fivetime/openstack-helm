@@ -45,10 +45,15 @@ spec:
               The host LXCFS mount is missing or cannot be read. Check
               incus-lxcfs.service on the node. No instance is recovered
               automatically while this lasts.
+        # Not changes(): VictoriaMetrics counts the first sample of a new series
+        # as a change, so every rollout of this DaemonSet fired on all nodes.
+        # The start time is compared across pods, and by more than a second
+        # because the storage rounds the last digits.
         - alert: IncusLxcfsRestarted
           expr: >-
             sum without ({{ $pod }}) (increase(incus_exporter_host_lxcfs_device_changes_total[10m])) > 0
-            or max without ({{ $pod }}) (changes(incus_exporter_host_lxcfs_start_time_seconds[10m])) > 0
+            or max without ({{ $pod }}) (max_over_time(incus_exporter_host_lxcfs_start_time_seconds[10m]))
+            - min without ({{ $pod }}) (min_over_time(incus_exporter_host_lxcfs_start_time_seconds[10m])) > 1
           labels:
             severity: warning
           annotations:

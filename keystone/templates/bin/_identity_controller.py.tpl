@@ -666,6 +666,14 @@ class RoleAssignmentHandler(Handler):
         ("domain", "user"): "unassign_domain_role_from_user",
         ("domain", "group"): "unassign_domain_role_from_group",
     }
+    # A HEAD on the assignment, which only matches a direct grant: a role
+    # held through an implied role or a group does not count.
+    VALIDATE = {
+        ("project", "user"): "validate_user_has_project_role",
+        ("project", "group"): "validate_group_has_project_role",
+        ("domain", "user"): "validate_user_has_domain_role",
+        ("domain", "group"): "validate_group_has_domain_role",
+    }
 
     def _resolve(self, spec):
         role_spec = spec["role"]
@@ -724,13 +732,20 @@ class RoleAssignmentHandler(Handler):
 
     def reconcile(self, spec):
         key, target, subject, role, subject_name, scope = self._resolve(spec)
-        # The assignment call is a PUT, so it is idempotent by construction:
-        # granting a role that is already granted is the same request.
-        getattr(self.identity, self.ASSIGN[key])(target, subject, role)
-        return (
-            f"granted {spec['role']['name']} to {subject_name} on {scope}",
-            {},
+        role_name = spec["role"]["name"]
+        # Granting is an idempotent PUT, but checking first lets the message
+        # say whether anything changed, like the other handlers do, instead
+        # of reporting a grant on every resync.
+        granted = getattr(self.identity, self.VALIDATE[key])(
+            target, subject, role
         )
+        if granted:
+            return (
+                f"{role_name} for {subject_name} on {scope} is up to date",
+                {},
+            )
+        getattr(self.identity, self.ASSIGN[key])(target, subject, role)
+        return f"granted {role_name} to {subject_name} on {scope}", {}
 
     def remove(self, spec, status):
         try:

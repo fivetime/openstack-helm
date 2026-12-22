@@ -308,8 +308,9 @@ spec:
               # node_exporter's textfile collector directory. kubelet creates
               # it root:root 0755 and fsGroup does not apply to a hostPath.
               # The compute writes a temporary file there and renames it, so
-              # its group needs the directory itself; the sticky bit keeps
-              # each writer to its own files and others keep read access.
+              # its group needs the directory itself. The sticky bit keeps
+              # users outside that group from replacing its files (the Incus
+              # and Kata computes share the group); others keep read access.
               chgrp {{ .Values.pod.security_context.nova_incus.pod.runAsGroup }} {{ $hostPaths.host_metrics | quote }}
               chmod 1775 {{ $hostPaths.host_metrics | quote }}
 {{- end }}

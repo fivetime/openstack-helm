@@ -2010,6 +2010,10 @@ pod:
       # it and its init container lets the nova group write there. The
       # driver writes only when its own option names the same directory
       # (conf.nova_incus.incus.host_metrics_directory). Empty: not mounted.
+      # To turn it off, unset the driver option first and keep the mount for
+      # one rollout, so that the driver removes its file when it starts;
+      # then unset this. Unsetting both at once leaves the file on the host
+      # and monitoring keeps reading a report that nobody updates.
       host_metrics: ""
     nova_compute_kata:
       nova_state: /var/lib/nova
@@ -2023,6 +2027,10 @@ pod:
       # it and its init container lets the nova group write there. The
       # driver writes only when its own option names the same directory
       # (conf.nova_kata.kata.host_metrics_dir). Empty: not mounted.
+      # To turn it off, unset the driver option first and keep the mount for
+      # one rollout, so that the driver removes its file when it starts;
+      # then unset this. Unsetting both at once leaves the file on the host
+      # and monitoring keeps reading a report that nobody updates.
       host_metrics: ""
   # -- Extra sidecar containers and volumes to inject into the nova API
   ## Deployments. Used e.g. by values_overrides/nova/tls-gateway-and-sidecar.yaml

@@ -56,3 +56,103 @@ tests:
       - eval_time: 10m30s
         alertname: IncusInstanceLxcfsStale
         exp_alerts: []
+  # Mirrors 2026-12-22 02:51: the whole node is rebooted. LXCFS comes up with
+  # the node, seconds after it, and nothing restarted the service.
+  - name: lxcfs that starts with the node is not a restart
+    interval: 15s
+    input_series:
+      - series: 'incus_exporter_host_lxcfs_start_time_seconds{host="w1.example",instance="10.0.0.1:9476",pod="mon-a",container="incus-exporter",endpoint="exporter",job="j",namespace="openstack",node="w1"}'
+        values: '1000x19 50016x20'
+      - series: 'node_boot_time_seconds{instance="10.0.0.1:9101",pod="ne-a",job="n",namespace="monitoring"}'
+        values: '900x19 50000x20'
+      - series: 'node_uname_info{instance="10.0.0.1:9101",pod="ne-a",job="n",namespace="monitoring",nodename="w1.example"}'
+        values: '1x40'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: IncusLxcfsRestarted
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: IncusLxcfsRestarted
+        exp_alerts: []
+  - name: lxcfs restarted on a node that has been up for long
+    interval: 15s
+    input_series:
+      - series: 'incus_exporter_host_lxcfs_start_time_seconds{host="w1.example",instance="10.0.0.1:9476",pod="mon-a",container="incus-exporter",endpoint="exporter",job="j",namespace="openstack",node="w1"}'
+        values: '1000x19 50016x20'
+      - series: 'node_boot_time_seconds{instance="10.0.0.1:9101",pod="ne-a",job="n",namespace="monitoring"}'
+        values: '900x40'
+      - series: 'node_uname_info{instance="10.0.0.1:9101",pod="ne-a",job="n",namespace="monitoring",nodename="w1.example"}'
+        values: '1x40'
+    alert_rule_test:
+      # The change is a minute old: not yet, the exporters of a node that
+      # just booted are not scraped in the same instant.
+      - eval_time: 6m
+        alertname: IncusLxcfsRestarted
+        exp_alerts: []
+      - eval_time: 8m30s
+        alertname: IncusLxcfsRestarted
+        exp_alerts: &restarted
+          - exp_labels: {severity: warning, host: w1.example, job: j, namespace: openstack, node: w1}
+            exp_annotations:
+              summary: LXCFS on w1.example was restarted
+              description: Every instance that was running on the node is now bound to a mount nobody serves. Find out what restarted the service.
+  # The node came up at 50000 and LXCFS with it; six minutes later the service
+  # is restarted. That is past the margin and has to be told.
+  - name: lxcfs restarted six minutes after the node came up
+    interval: 15s
+    input_series:
+      - series: 'incus_exporter_host_lxcfs_start_time_seconds{host="w1.example",instance="10.0.0.1:9476",pod="mon-a",container="incus-exporter",endpoint="exporter",job="j",namespace="openstack",node="w1"}'
+        values: '50016x19 50376x20'
+      - series: 'node_boot_time_seconds{instance="10.0.0.1:9101",pod="ne-a",job="n",namespace="monitoring"}'
+        values: '50000x40'
+      - series: 'node_uname_info{instance="10.0.0.1:9101",pod="ne-a",job="n",namespace="monitoring",nodename="w1.example"}'
+        values: '1x40'
+    alert_rule_test:
+      - eval_time: 8m30s
+        alertname: IncusLxcfsRestarted
+        exp_alerts: *restarted
+  - name: lxcfs restart is told when the node exporter is silent
+    interval: 15s
+    input_series:
+      - series: 'incus_exporter_host_lxcfs_start_time_seconds{host="w1.example",instance="10.0.0.1:9476",pod="mon-a",container="incus-exporter",endpoint="exporter",job="j",namespace="openstack",node="w1"}'
+        values: '1000x19 50016x20'
+    alert_rule_test:
+      - eval_time: 8m30s
+        alertname: IncusLxcfsRestarted
+        exp_alerts: *restarted
+  # Another node boots while this one restarts LXCFS: the boot of one node
+  # must not excuse the other.
+  - name: a booting neighbour does not hide a restart
+    interval: 15s
+    input_series:
+      - series: 'incus_exporter_host_lxcfs_start_time_seconds{host="w1.example",instance="10.0.0.1:9476",pod="mon-a",container="incus-exporter",endpoint="exporter",job="j",namespace="openstack",node="w1"}'
+        values: '1000x19 50016x20'
+      - series: 'node_boot_time_seconds{instance="10.0.0.1:9101",pod="ne-a",job="n",namespace="monitoring"}'
+        values: '900x40'
+      - series: 'node_uname_info{instance="10.0.0.1:9101",pod="ne-a",job="n",namespace="monitoring",nodename="w1.example"}'
+        values: '1x40'
+      - series: 'node_boot_time_seconds{instance="10.0.0.2:9101",pod="ne-b",job="n",namespace="monitoring"}'
+        values: '900x19 50000x20'
+      - series: 'node_uname_info{instance="10.0.0.2:9101",pod="ne-b",job="n",namespace="monitoring",nodename="w2.example"}'
+        values: '1x40'
+    alert_rule_test:
+      - eval_time: 8m30s
+        alertname: IncusLxcfsRestarted
+        exp_alerts: *restarted
+  # The margin excuses only a start time that moved. A device that changed
+  # under a running exporter is told whenever it happens.
+  - name: a changed lxcfs device is told on a node that just booted
+    interval: 15s
+    input_series:
+      - series: 'incus_exporter_host_lxcfs_device_changes_total{host="w1.example",instance="10.0.0.1:9476",pod="mon-a",container="incus-exporter",endpoint="exporter",job="j",namespace="openstack",node="w1"}'
+        values: '0x19 1x20'
+      - series: 'incus_exporter_host_lxcfs_start_time_seconds{host="w1.example",instance="10.0.0.1:9476",pod="mon-a",container="incus-exporter",endpoint="exporter",job="j",namespace="openstack",node="w1"}'
+        values: '50016x40'
+      - series: 'node_boot_time_seconds{instance="10.0.0.1:9101",pod="ne-a",job="n",namespace="monitoring"}'
+        values: '50000x40'
+      - series: 'node_uname_info{instance="10.0.0.1:9101",pod="ne-a",job="n",namespace="monitoring",nodename="w1.example"}'
+        values: '1x40'
+    alert_rule_test:
+      - eval_time: 8m30s
+        alertname: IncusLxcfsRestarted
+        exp_alerts: *restarted

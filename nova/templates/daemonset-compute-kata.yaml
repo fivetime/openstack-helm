@@ -117,6 +117,15 @@ spec:
               mkdir -p /var/lib/nova/instances
               chown {{ .Values.pod.security_context.nova_kata.pod.runAsUser }}:{{ .Values.pod.security_context.nova_kata.pod.runAsGroup }} \
                 /var/lib/nova /var/lib/nova/instances
+{{- if $hostPaths.host_metrics }}
+              # node_exporter's textfile collector directory. kubelet creates
+              # it root:root 0755 and fsGroup does not apply to a hostPath.
+              # The compute writes a temporary file there and renames it, so
+              # its group needs the directory itself; the sticky bit keeps
+              # each writer to its own files and others keep read access.
+              chgrp {{ .Values.pod.security_context.nova_kata.pod.runAsGroup }} {{ $hostPaths.host_metrics | quote }}
+              chmod 1775 {{ $hostPaths.host_metrics | quote }}
+{{- end }}
               # The gateway serves before this compute starts.
               test -S {{ $hostPaths.gateway_socket | quote }}
 {{- if and (empty .Values.conf.nova.DEFAULT.host) (.Values.pod.use_fqdn.compute) }}
@@ -166,6 +175,10 @@ spec:
               mountPropagation: HostToContainer
             - name: nova-kata-pod
               mountPath: /run/nova-kata-pod
+{{- if $hostPaths.host_metrics }}
+            - name: host-metrics
+              mountPath: {{ $hostPaths.host_metrics }}
+{{- end }}
 {{ if $mounts.volumeMounts }}{{ toYaml $mounts.volumeMounts | indent 12 }}{{ end }}
       containers:
         - name: nova-compute
@@ -269,6 +282,10 @@ spec:
             - name: nova-kata-console
               mountPath: {{ $hostPaths.console_log }}
               readOnly: true
+{{- if $hostPaths.host_metrics }}
+            - name: host-metrics
+              mountPath: {{ $hostPaths.host_metrics }}
+{{- end }}
             - name: host-dev
               mountPath: /dev
               mountPropagation: HostToContainer
@@ -331,6 +348,12 @@ spec:
           hostPath:
             path: {{ $hostPaths.console_log }}
             type: Directory
+{{- if $hostPaths.host_metrics }}
+        - name: host-metrics
+          hostPath:
+            path: {{ $hostPaths.host_metrics }}
+            type: DirectoryOrCreate
+{{- end }}
         - name: host-dev
           hostPath:
             path: /dev

@@ -2005,6 +2005,12 @@ pod:
       lxcfs: /var/lib/lxcfs
       manila_shares: /var/lib/nova-incus/instances/incus-shares
       admission: /run/openstack-incus
+      # node_exporter's textfile collector directory, for example
+      # /var/lib/node_exporter/textfile_collector. When set, the pod mounts
+      # it and its init container lets the nova group write there. The
+      # driver writes only when its own option names the same directory
+      # (conf.nova_incus.incus.host_metrics_directory). Empty: not mounted.
+      host_metrics: ""
     nova_compute_kata:
       nova_state: /var/lib/nova
       state: /var/lib/nova-kata
@@ -2012,6 +2018,12 @@ pod:
       gateway_run: /run/nova-kata
       gateway_socket: /run/nova-kata/runtime.sock
       snapshotter_run: /run/nova-kata-snapshotter
+      # node_exporter's textfile collector directory, for example
+      # /var/lib/node_exporter/textfile_collector. When set, the pod mounts
+      # it and its init container lets the nova group write there. The
+      # driver writes only when its own option names the same directory
+      # (conf.nova_kata.kata.host_metrics_dir). Empty: not mounted.
+      host_metrics: ""
   # -- Extra sidecar containers and volumes to inject into the nova API
   ## Deployments. Used e.g. by values_overrides/nova/tls-gateway-and-sidecar.yaml
   ## to add an nginx TLS-terminating sidecar. Keyed per API component.

@@ -1,0 +1,13 @@
+---
+features:
+  - |
+    The Nova Incus and Kata compute DaemonSets can mount node_exporter's
+    textfile collector directory, so that the compute driver can write its
+    host facts there for monitoring to compare. Set
+    ``pod.host_paths.nova_compute_incus.host_metrics`` or
+    ``pod.host_paths.nova_compute_kata.host_metrics`` to the directory. The
+    init container then gives the nova group write access to it with the
+    sticky bit set, which keeps users outside that group from replacing its
+    files; others keep read access. The driver writes only when its
+    own option names the same directory. Empty by default: nothing is
+    mounted.

@@ -1223,7 +1223,6 @@ conf:
       volume_state_dir: /var/lib/nova-kata/volumes
       snapshot_state_dir: /var/lib/nova-kata/snapshots
       max_config_drive_bytes: "67108864"
-      pids_limit: 4096
       console_log_dir: /var/log/nova-kata
       max_console_log_bytes: "16777216"
       max_console_output_bytes: 102400

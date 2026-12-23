@@ -67,7 +67,7 @@ helm upgrade --install ceph-adapter-rook ./ceph-adapter-rook \
 | `cluster.mon_endpoints_configmap` | Rook mon endpoints ConfigMap name | `rook-ceph-mon-endpoints` |
 | `cluster.admin_secret` | Rook mon secret (provider mode) | `rook-ceph-mon` |
 | `cluster.csi_secret` | Rook CSI provisioner secret (consumer mode) | `rook-csi-rbd-provisioner` |
-| `cluster.mon_host` | Ceph monitor addresses (external mode) | `""` |
+| `cluster.mon_host` | Ceph monitor addresses (required in external mode; in provider and consumer mode, replaces the discovered addresses when set) | `""` |
 | `cluster.user` | Ceph user name (external mode) | `admin` |
 | `cluster.keyring.key` | Ceph keyring value (external mode) | `""` |
 | `cluster.keyring.secret_ref.name` | Existing secret name for keyring | `""` |

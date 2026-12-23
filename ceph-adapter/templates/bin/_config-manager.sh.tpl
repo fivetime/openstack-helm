@@ -20,7 +20,16 @@ set -ex
 CONFIGMAP_NAME="{{ .Values.output.configmap_name }}"
 DEPLOYMENT_NAMESPACE="${DEPLOYMENT_NAMESPACE:-{{ $envAll.Release.Namespace }}}"
 
-{{- if or (eq .Values.cluster.mode "provider") (eq .Values.cluster.mode "consumer") }}
+{{- if and (or (eq .Values.cluster.mode "provider") (eq .Values.cluster.mode "consumer")) .Values.cluster.mon_host }}
+# =============================================================================
+# Provider/Consumer Mode with a fixed mon_host: the addresses Rook publishes
+# are those of the nodes the monitors run on, and change when a monitor moves.
+# =============================================================================
+MON_HOST="{{ .Values.cluster.mon_host }}"
+echo "Mode: {{ .Values.cluster.mode }}"
+echo "Using provided mon_host: ${MON_HOST}"
+
+{{- else if or (eq .Values.cluster.mode "provider") (eq .Values.cluster.mode "consumer") }}
 # =============================================================================
 # Provider/Consumer Mode: Discover mon_host from Rook resources
 # =============================================================================

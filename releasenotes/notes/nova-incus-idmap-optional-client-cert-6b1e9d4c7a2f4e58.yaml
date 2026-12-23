@@ -1,0 +1,10 @@
+---
+features:
+  - |
+    The Incus idmap registry can be used in strict mode
+    (``incus_idmap.allow_insecure: false``) with an etcd that does not ask for
+    client certificates: set ``incus_idmap.secret_keys.client_cert`` and
+    ``client_key`` both to null and the two driver options are not written.
+    ``incus_idmap.ca_cert`` names a CA file mounted in another way, in place
+    of a key of the Secret. The defaults are unchanged.
+...

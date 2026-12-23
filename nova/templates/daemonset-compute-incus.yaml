@@ -151,9 +151,17 @@ exec:
 {{- $_ := set $incusConf "idmap_allocator_count" (int .Values.incus_idmap.count) }}
 {{- $_ := set $incusConf "idmap_allocator_allow_insecure" .Values.incus_idmap.allow_insecure }}
 {{- if not .Values.incus_idmap.allow_insecure }}
+{{- if .Values.incus_idmap.ca_cert }}
+{{- $_ := set $incusConf "idmap_allocator_ca_cert" .Values.incus_idmap.ca_cert }}
+{{- else }}
 {{- $_ := set $incusConf "idmap_allocator_ca_cert" (printf "%s/%s" .Values.incus_idmap.mount_path .Values.incus_idmap.secret_keys.ca_cert) }}
+{{- end }}
+{{- if and .Values.incus_idmap.secret_keys.client_cert .Values.incus_idmap.secret_keys.client_key }}
 {{- $_ := set $incusConf "idmap_allocator_client_cert" (printf "%s/%s" .Values.incus_idmap.mount_path .Values.incus_idmap.secret_keys.client_cert) }}
 {{- $_ := set $incusConf "idmap_allocator_client_key" (printf "%s/%s" .Values.incus_idmap.mount_path .Values.incus_idmap.secret_keys.client_key) }}
+{{- else if or .Values.incus_idmap.secret_keys.client_cert .Values.incus_idmap.secret_keys.client_key }}
+{{- fail "incus_idmap.secret_keys.client_cert and client_key must be set together or both be empty" }}
+{{- end }}
 {{- end }}
 {{- if .Values.incus_idmap.username }}
 {{- $_ := set $incusConf "idmap_allocator_username" .Values.incus_idmap.username }}

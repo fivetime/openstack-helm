@@ -1,0 +1,11 @@
+---
+upgrade:
+  - |
+    ``conf.nova_kata.kata.pids_limit`` is no longer a default. The Kata
+    driver dropped the option: the number of processes in a guest is the
+    tenant's own matter, as it is in a libvirt guest, and the driver read
+    nothing from the line. Remove it from your own values as well. The
+    rendered ``nova-kata.conf`` loses one line, so the hash on the
+    ``nova-compute-kata`` DaemonSet changes and its pods are replaced
+    according to its update strategy.
+...

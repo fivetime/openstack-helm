@@ -73,6 +73,17 @@ spec:
             - -ec
             - |
               dest=/host{{ $staging }}/{{ $tag }}
+              # Every image leaves its copy here, some gigabytes each, and
+              # nothing reads it after the install. Keep the newest other
+              # one, which a rollback would return to, and remove the rest.
+              kept=0
+              for old in $(ls -1dt /host{{ $staging }}/*/ 2>/dev/null); do
+                old=${old%/}
+                [ "$old" != "$dest" ] || continue
+                [ -f "$old/bundle/MANIFEST.sha256" ] && [ ! -L "$old" ] || continue
+                kept=$((kept+1))
+                [ "$kept" -le 1 ] || rm -rf "$old"
+              done
               mkdir -p "$dest"
               rsync -a --delete /opt/nova-kata-host/ "$dest/"
               install -m 0644 /run/nova-kata-host-env/host.env "$dest/host.env"

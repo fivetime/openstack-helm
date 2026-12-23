@@ -702,8 +702,9 @@ incus_idmap:
   # from a ConfigMap. When set it is used and secret_keys.ca_cert is not.
   ca_cert: null
   # Keys of the Secret. An etcd that does not ask for client certificates
-  # needs none: set client_cert and client_key both to null. The driver must
-  # be one that accepts a strict endpoint without a client certificate.
+  # needs none: set client_cert and client_key both to null, not to an empty
+  # string. The driver must accept a strict endpoint without a client
+  # certificate, which nova-incus does from commit 559763e on.
   secret_keys:
     ca_cert: ca.crt
     client_cert: client.crt

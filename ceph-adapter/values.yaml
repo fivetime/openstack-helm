@@ -118,6 +118,13 @@ cluster:
   # ---------------------------------------------------------------------------
   # Ceph monitor hosts (required for external mode)
   # Format: "IP1:PORT1,IP2:PORT2,IP3:PORT3"
+  #
+  # In provider and consumer mode this is optional. When set, it is written
+  # to ceph.conf instead of the addresses found in the Rook ConfigMap. Use it
+  # when the monitors are also reachable at addresses that do not change
+  # (load balancer addresses that are in the monmap, for example): the
+  # addresses Rook publishes change when a monitor moves to another node,
+  # and a client only reads ceph.conf when it starts.
   mon_host: ""
 
   # Ceph user name associated with the keyring

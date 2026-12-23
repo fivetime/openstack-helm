@@ -1,0 +1,8 @@
+---
+ceph-adapter:
+  - |
+    ``cluster.mon_host`` is now also honoured in provider and consumer mode.
+    When set, it is written to ``ceph.conf`` instead of the monitor addresses
+    found in the Rook ConfigMap, which change when a monitor moves to another
+    node. The default is unchanged: the addresses are discovered.
+...

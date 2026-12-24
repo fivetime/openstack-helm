@@ -30,6 +30,7 @@ limitations under the License.
 {{- if hasKey .Values.conf.zun.DEFAULT "probe_helper_path" }}
 {{- $probeHelper = .Values.conf.zun.DEFAULT.probe_helper_path }}
 {{- end }}
+{{- $nri := .Values.container_runtime.cri.nri }}
 {{- $mounts_zun_compute_init := .Values.pod.mounts.zun_compute.init_container }}
 
 {{- $serviceAccountName := "zun-compute" }}
@@ -211,6 +212,36 @@ spec:
             # 用户自定义挂载点
             # ═══════════════════════════════════════════════════════════
 {{ if $mounts_zun_compute.volumeMounts }}{{ toYaml $mounts_zun_compute.volumeMounts | indent 12 }}{{ end }}
+        {{- if $nri.enabled }}
+        # The NRI plugin that writes into a container's spec what CRI has
+        # no field for: --pids-limit, --shm-size, --ulimit, --tmpfs, --init.
+        # Beside zun-compute and not in it, so that it is restarted alone if
+        # it dies; zun-compute refuses those options while nothing holds the
+        # state file. The init is put on the host first: the runtime mounts
+        # it into containers from there, at the same path.
+        - name: zun-nri
+{{ tuple $envAll "zun_compute" | include "helm-toolkit.snippets.image" | indent 10 }}
+{{ tuple $envAll $envAll.Values.pod.resources.nri | include "helm-toolkit.snippets.kubernetes_resources" | indent 10 }}
+          securityContext:
+            runAsUser: 0
+            privileged: true
+            readOnlyRootFilesystem: true
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              install -m 0755 /usr/local/libexec/zun/zun-init {{ $nri.init_dir }}/.zun-init.new
+              mv -f {{ $nri.init_dir }}/.zun-init.new {{ $nri.init_dir }}/zun-init
+              exec /usr/local/libexec/zun/zun-nri \
+                -socket {{ $nri.socket_path }} \
+                -state-file {{ $nri.state_file }} \
+                -init {{ $nri.init_dir }}/zun-init
+          volumeMounts:
+            - name: host-run
+              mountPath: /var/run
+            - name: zun-nri-init
+              mountPath: {{ $nri.init_dir }}
+        {{- end }}
       volumes:
         # ═══════════════════════════════════════════════════════════
         # 基本配置卷
@@ -241,6 +272,12 @@ spec:
           hostPath:
             path: /var/run
             type: Directory
+        {{- if $nri.enabled }}
+        - name: zun-nri-init
+          hostPath:
+            path: {{ $nri.init_dir }}
+            type: DirectoryOrCreate
+        {{- end }}
 
         # ═══════════════════════════════════════════════════════════
         # 容器运行时 socket

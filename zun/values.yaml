@@ -113,6 +113,16 @@ container_runtime:
   cri:
     socket_path: /run/containerd/containerd.sock  # CRI socket 路径
 
+    # NRI 插件(zun-nri):CRI 没有字段的五个参数(--pids-limit、--shm-size、
+    # --ulimit、--tmpfs、--init)由它写进容器规格。开启后在 zun-compute 的 Pod 里
+    # 多跑一个容器。要求该节点的 containerd 已开启 NRI。不开时 Zun 的 CRI 驱动
+    # 拒绝这五个参数(Docker 驱动不受影响)。
+    nri:
+      enabled: false
+      socket_path: /var/run/nri/nri.sock        # containerd 的 NRI socket(Pod 内路径,宿主机 /run 挂在 /var/run)
+      state_file: /var/run/zun-nri/state        # 与 [DEFAULT] cri_nri_state_file 指向宿主机上的同一个文件
+      init_dir: /opt/zun/libexec                # 宿主机上放 zun-init 的目录;--init 的容器从这里挂载它
+
     # Kata Containers 配置
     kata:
       enabled: false                           # 是否启用 Kata
@@ -565,6 +575,15 @@ pod:
       limits:
         memory: "1024Mi"
         cpu: "2000m"
+
+    # NRI 插件(container_runtime.cri.nri.enabled 时)
+    nri:
+      requests:
+        memory: "32Mi"
+        cpu: "10m"
+      limits:
+        memory: "128Mi"
+        cpu: "500m"
 
     # 计算服务资源
     compute:

@@ -1,0 +1,9 @@
+---
+octavia:
+  - |
+    The octavia chart gives the OVN provider agent of
+    ``manifests.deployment_ovn_agent`` a PodDisruptionBudget
+    (``manifests.pdb_ovn_agent``, on by default), so a drain of the nodes
+    leaves ``pod.lifecycle.disruption_budget.ovn_agent.min_available`` of
+    them, one by default, to take the requests of the API.
+...

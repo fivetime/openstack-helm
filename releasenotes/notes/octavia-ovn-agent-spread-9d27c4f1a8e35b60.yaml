@@ -1,0 +1,8 @@
+---
+octavia:
+  - |
+    ``pod.ovn_agent.spread.topology_key`` names a node label, such as
+    ``topology.kubernetes.io/zone``, over whose values the pods of
+    ``manifests.deployment_ovn_agent`` are spread, so that nodes which are
+    virtual machines of one host do not hold every agent. Empty by default.
+...

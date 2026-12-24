@@ -929,6 +929,13 @@ pod:
       period_seconds: 5
       timeout_seconds: 3
       failure_threshold: 3
+    # Spreads the agents over the values of a node label, for one
+    # topology.kubernetes.io/zone when the nodes are virtual machines and
+    # the label says the host. Empty: only the anti-affinity by node.
+    # DoNotSchedule leaves an agent pending while a whole value is down.
+    spread:
+      topology_key: ""
+      when_unsatisfiable: ScheduleAnyway
   lifecycle:
     upgrades:
       deployments:

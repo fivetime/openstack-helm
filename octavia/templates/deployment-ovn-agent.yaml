@@ -99,6 +99,18 @@ spec:
 {{ tuple $envAll "octavia" "driver_agent" | include "helm-toolkit.snippets.kubernetes_pod_anti_affinity" | indent 8 }}
       nodeSelector:
         {{ $envAll.Values.labels.ovn_agent.node_selector_key }}: {{ $envAll.Values.labels.ovn_agent.node_selector_value }}
+{{- if $ovnAgent.spread.topology_key }}
+      # Nodes that are virtual machines of one host stop with it: the agents
+      # go to different values of this node label where the nodes allow it.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: {{ $ovnAgent.spread.topology_key }}
+          whenUnsatisfiable: {{ $ovnAgent.spread.when_unsatisfiable }}
+          labelSelector:
+            matchLabels:
+{{ tuple $envAll "octavia" "driver_agent" | include "helm-toolkit.snippets.kubernetes_metadata_labels" | indent 14 }}
+              octavia-provider-agent: ovn
+{{- end }}
       initContainers:
 {{ tuple $envAll "driver_agent" $mounts_init | include "helm-toolkit.snippets.kubernetes_entrypoint_init_container" | indent 8 }}
       containers:

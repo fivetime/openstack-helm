@@ -1,0 +1,171 @@
+{{/*
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+   http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/}}
+
+{{/*
+The OVN provider agent in a Deployment of its own.
+
+An attached driver agent owns one Neutron port and so recreates: every
+release stops all of them at the same moment. The OVN agent needs no
+management network, only OVN, the message bus and the database, so here it
+is replaced one pod after another, and the next is not stopped before the
+new one takes the requests of the API. That is what the readiness probe
+reads: the file the agent writes once it does ([ovn] agent_ready_file).
+
+The pods keep the labels of a driver agent, which the network policies of
+the OVN relays select, and add octavia-provider-agent=ovn. They declare no
+metrics port: that one is the incus agent's.
+*/}}
+
+{{- if .Values.manifests.deployment_ovn_agent }}
+{{- $envAll := . }}
+{{- $ovnAgent := $envAll.Values.pod.ovn_agent }}
+{{- $mounts := $envAll.Values.pod.mounts.octavia_driver_agent.octavia_driver_agent }}
+{{- $mounts_init := $envAll.Values.pod.mounts.octavia_driver_agent.init_container }}
+{{- $serviceAccountName := "octavia-ovn-agent" }}
+{{ tuple $envAll "driver_agent" $serviceAccountName | include "helm-toolkit.snippets.kubernetes_pod_rbac_serviceaccount" }}
+{{- $etcSources := list (dict "configMap" (dict "name" "octavia-ovn-agent-etc")) }}
+{{- range $source := $envAll.Values.pod.etcSources.octavia_ovn_agent }}
+{{- $etcSources = append $etcSources $source }}
+{{- end }}
+{{- if $envAll.Values.manifests.mariadb_db }}
+{{- $etcSources = append $etcSources (dict "secret" (dict "name" "octavia-db-conn")) }}
+{{- $etcSources = append $etcSources (dict "secret" (dict "name" "octavia-persistence-db-conn")) }}
+{{- end }}
+{{- $snippet := include "octavia.ovn_agent.conf" $envAll }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: octavia-ovn-agent-etc
+data:
+  95-provider-agents.conf: |
+{{ $snippet | indent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: octavia-ovn-agent
+  annotations:
+    {{ tuple $envAll | include "helm-toolkit.snippets.release_uuid" }}
+  labels:
+{{ tuple $envAll "octavia" "driver_agent" | include "helm-toolkit.snippets.kubernetes_metadata_labels" | indent 4 }}
+    octavia-provider-agent: ovn
+spec:
+  replicas: {{ $envAll.Values.pod.replicas.ovn_agent }}
+  # No surge: an agent more than the replicas would need one more node the
+  # anti-affinity allows. One at a time, and the probe says when to go on.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+{{ tuple $envAll "octavia" "driver_agent" | include "helm-toolkit.snippets.kubernetes_metadata_labels" | indent 6 }}
+      octavia-provider-agent: ovn
+  template:
+    metadata:
+      labels:
+{{ tuple $envAll "octavia" "driver_agent" | include "helm-toolkit.snippets.kubernetes_metadata_labels" | indent 8 }}
+        octavia-provider-agent: ovn
+      annotations:
+        configmap-bin-hash: {{ tuple "configmap-bin.yaml" $envAll | include "helm-toolkit.utils.hash" }}
+        secret-etc-hash: {{ tuple "secret-etc.yaml" $envAll | include "helm-toolkit.utils.hash" }}
+        ovn-agent-etc-hash: {{ $snippet | sha256sum }}
+{{ tuple "octavia_driver_agent" $envAll | include "helm-toolkit.snippets.custom_pod_annotations" | indent 8 }}
+    spec:
+{{ tuple "octavia_driver_agent" $envAll | include "helm-toolkit.snippets.kubernetes_pod_priority_class" | indent 6 }}
+{{ tuple "octavia_driver_agent" $envAll | include "helm-toolkit.snippets.kubernetes_pod_runtime_class" | indent 6 }}
+      serviceAccountName: {{ $serviceAccountName }}
+{{ dict "envAll" $envAll "application" "octavia_driver_agent" | include "helm-toolkit.snippets.kubernetes_pod_security_context" | indent 6 }}
+      # Longer than [driver_agent] provider_agent_shutdown_timeout (60 s), so
+      # that the agent can finish what it has taken.
+      terminationGracePeriodSeconds: {{ $ovnAgent.termination_grace_period }}
+{{ if $envAll.Values.pod.tolerations.octavia.enabled }}
+{{ tuple $envAll "octavia" | include "helm-toolkit.snippets.kubernetes_tolerations" | indent 6 }}
+{{ end }}
+      affinity:
+{{ tuple $envAll "octavia" "driver_agent" | include "helm-toolkit.snippets.kubernetes_pod_anti_affinity" | indent 8 }}
+      nodeSelector:
+        {{ $envAll.Values.labels.ovn_agent.node_selector_key }}: {{ $envAll.Values.labels.ovn_agent.node_selector_value }}
+      initContainers:
+{{ tuple $envAll "driver_agent" $mounts_init | include "helm-toolkit.snippets.kubernetes_entrypoint_init_container" | indent 8 }}
+      containers:
+        - name: octavia-ovn-agent
+{{ tuple $envAll "octavia_driver_agent" | include "helm-toolkit.snippets.image" | indent 10 }}
+{{ tuple $envAll $envAll.Values.pod.resources.ovn_agent | include "helm-toolkit.snippets.kubernetes_resources" | indent 10 }}
+{{ dict "envAll" $envAll "application" "octavia_driver_agent" "container" "octavia_driver_agent" | include "helm-toolkit.snippets.kubernetes_container_security_context" | indent 10 }}
+          command:
+            - octavia-driver-agent
+            - --config-file
+            - /etc/octavia/octavia.conf
+            - --config-dir
+            - /etc/octavia/octavia.conf.d
+          # Ready while the agent that wrote the file still runs: one that
+          # was killed leaves its file behind.
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - pid=$(cat {{ $ovnAgent.ready_file }} 2>/dev/null) && [ -n "$pid" ] && [ -d "/proc/$pid" ]
+            periodSeconds: {{ $ovnAgent.readiness.period_seconds }}
+            timeoutSeconds: {{ $ovnAgent.readiness.timeout_seconds }}
+            failureThreshold: {{ $ovnAgent.readiness.failure_threshold }}
+          volumeMounts:
+            - name: pod-tmp
+              mountPath: /tmp
+            - name: oslo-lock-path
+              mountPath: {{ $envAll.Values.conf.octavia.oslo_concurrency.lock_path }}
+            - name: pod-etc-octavia
+              mountPath: /etc/octavia
+            - name: octavia-etc
+              mountPath: /etc/octavia/octavia.conf
+              subPath: octavia.conf
+              readOnly: true
+            - name: octavia-etc-snippets
+              mountPath: /etc/octavia/octavia.conf.d/
+              readOnly: true
+            {{- if $envAll.Values.conf.octavia.DEFAULT.log_config_append }}
+            - name: octavia-etc
+              mountPath: {{ $envAll.Values.conf.octavia.DEFAULT.log_config_append }}
+              subPath: {{ base $envAll.Values.conf.octavia.DEFAULT.log_config_append }}
+              readOnly: true
+            {{- end }}
+            - name: octavia-driver-agents
+              mountPath: /var/run/octavia
+{{ if $mounts.volumeMounts }}{{ toYaml $mounts.volumeMounts | indent 12 }}{{ end }}
+      volumes:
+        - name: pod-tmp
+          emptyDir: {}
+        - name: oslo-lock-path
+          emptyDir: {}
+        - name: pod-etc-octavia
+          emptyDir: {}
+        - name: octavia-driver-agents
+          emptyDir: {}
+        - name: octavia-bin
+          configMap:
+            name: octavia-bin
+            defaultMode: 0555
+        - name: octavia-etc
+          secret:
+            secretName: octavia-etc
+            defaultMode: 0444
+        - name: octavia-etc-snippets
+          projected:
+            sources:
+{{ toYaml $etcSources | indent 14 }}
+{{ if $mounts.volumes }}{{ toYaml $mounts.volumes | indent 8 }}{{ end }}
+{{- end }}

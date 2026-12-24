@@ -30,6 +30,9 @@ labels:
   worker:
     node_selector_key: openstack-network-node
     node_selector_value: enabled
+  ovn_agent:
+    node_selector_key: openstack-control-plane
+    node_selector_value: enabled
   housekeeping:
     node_selector_key: openstack-control-plane
     node_selector_value: enabled
@@ -902,6 +905,8 @@ pod:
   etcSources:
     octavia_api: []
     octavia_driver_agent: []
+    # Besides the chart's own snippet that enables only the OVN agent.
+    octavia_ovn_agent: []
     octavia_worker: []
     octavia_housekeeping: []
     octavia_health_manager: []
@@ -910,7 +915,20 @@ pod:
     api: 1
     worker: 1
     driver_agent: 1
+    # Two or more, or a release leaves no agent to take the requests.
+    ovn_agent: 2
     housekeeping: 1
+  # The Deployment of manifests.deployment_ovn_agent.
+  ovn_agent:
+    # [ovn] agent_ready_file, in the emptyDir at /var/run/octavia. Needs an
+    # ovn-octavia-provider that has the option; with one that does not, the
+    # pods never become ready and the release stops at the first of them.
+    ready_file: /var/run/octavia/ovn-agent-ready
+    termination_grace_period: 90
+    readiness:
+      period_seconds: 5
+      timeout_seconds: 3
+      failure_threshold: 3
   lifecycle:
     upgrades:
       deployments:
@@ -945,6 +963,12 @@ pod:
       limits:
         memory: "1024Mi"
     driver_agent:
+      requests:
+        memory: "128Mi"
+        cpu: "100m"
+      limits:
+        memory: "1024Mi"
+    ovn_agent:
       requests:
         memory: "128Mi"
         cpu: "100m"
@@ -1084,6 +1108,12 @@ manifests:
   # upstream sidecar-only shape; enable it when lb_mgmt attachments or
   # provider-specific mounts require separate agent pods.
   deployment_driver_agent: false
+  # The OVN provider agent in a Deployment of its own, replaced one pod
+  # after another (templates/deployment-ovn-agent.yaml). The pods of
+  # deployment_driver_agent then run every enabled provider agent but ovn.
+  # Without deployment_driver_agent nothing takes the OVN agent out of the
+  # sidecar of the api, which that must do for itself.
+  deployment_ovn_agent: false
   deployment_housekeeping: true
   network_attachment_definition: false
   job_bootstrap: true

@@ -951,6 +951,9 @@ pod:
     disruption_budget:
       api:
         min_available: 0
+      # Lower than pod.replicas.ovn_agent, or no node with an agent drains.
+      ovn_agent:
+        min_available: 1
     termination_grace_period:
       api:
         timeout: 30
@@ -1140,6 +1143,8 @@ manifests:
   job_ks_service: false
   job_ks_user: false
   pdb_api: true
+  # Only with deployment_ovn_agent.
+  pdb_ovn_agent: true
   pod_rally_test: false
   network_policy: false
   secret_credential_keys: true

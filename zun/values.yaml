@@ -694,6 +694,16 @@ pod:
 # ════════════════════════════════════════════════════════════════════
 
 conf:
+  # 个别计算节点与其它节点不同的配置:键是 Kubernetes 节点名,值和 conf.zun 同样的
+  # 段/键结构,只写不同的那几项。该节点的 zun-compute 在 zun.conf 之后再读它,
+  # 所以以这里为准。用途:只让一台节点先换驱动,例如
+  #   zun_compute_nodes:
+  #     zun-worker4:
+  #       DEFAULT:
+  #         container_driver: cri
+  # 空着(默认)时 chart 渲染结果和没有这个功能时相同。
+  # ⚠️ 换驱动前节点上不能留有旧驱动建的容器:新驱动管不了它们。
+  zun_compute_nodes: {}
   # zun-api 的 paste 管线(上游 etc/zun/api-paste.ini,stable/2026.1)
   paste:
     composite:main:

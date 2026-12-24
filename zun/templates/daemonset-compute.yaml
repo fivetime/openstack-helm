@@ -109,6 +109,14 @@ spec:
               mountPath: /etc/zun/zun.conf
               subPath: zun.conf
               readOnly: true
+            {{- range $node, $conf := .Values.conf.zun_compute_nodes }}
+            # What this one node sets differently; zun-compute.sh passes the
+            # file of the node it runs on, after zun.conf.
+            - name: zun-etc
+              mountPath: /etc/zun/nodes/{{ $node }}.conf
+              subPath: zun-compute-node-{{ $node }}.conf
+              readOnly: true
+            {{- end }}
             {{- if .Values.conf.zun.DEFAULT.log_config_append }}
             - name: zun-etc
               mountPath: {{ .Values.conf.zun.DEFAULT.log_config_append }}

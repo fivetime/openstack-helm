@@ -213,6 +213,9 @@ type: Opaque
 data:
   rally_tests.yaml: {{ toYaml .Values.conf.rally_tests.tests | b64enc }}
   zun.conf: {{ include "helm-toolkit.utils.to_oslo_conf" .Values.conf.zun | b64enc }}
+{{- range $node, $conf := .Values.conf.zun_compute_nodes }}
+  zun-compute-node-{{ $node }}.conf: {{ include "helm-toolkit.utils.to_oslo_conf" $conf | b64enc }}
+{{- end }}
   logging.conf: {{ include "helm-toolkit.utils.to_oslo_conf" .Values.conf.logging | b64enc }}
   api-paste.ini: {{ include "helm-toolkit.utils.to_ini" .Values.conf.paste | b64enc }}
   zun-api-uwsgi.ini: {{ include "helm-toolkit.utils.to_oslo_conf" .Values.conf.zun_api_uwsgi | b64enc }}

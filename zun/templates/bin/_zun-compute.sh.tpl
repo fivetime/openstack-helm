@@ -244,5 +244,16 @@ esac
 
 echo ""
 echo "=== Starting zun-compute ==="
+{{- if .Values.conf.zun_compute_nodes }}
+# A file for this node, where the values name one (conf.zun_compute_nodes),
+# is read after zun.conf, so what it sets is what the node gets.
+NODE_CONF="/etc/zun/nodes/${NODE_NAME}.conf"
+if [ -f "$NODE_CONF" ]; then
+    echo "Node settings: $NODE_CONF"
+    exec zun-compute \
+        --config-file /etc/zun/zun.conf \
+        --config-file "$NODE_CONF"
+fi
+{{- end }}
 exec zun-compute \
     --config-file /etc/zun/zun.conf

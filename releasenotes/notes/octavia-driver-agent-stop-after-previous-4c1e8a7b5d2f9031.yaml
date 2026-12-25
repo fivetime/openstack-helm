@@ -1,0 +1,10 @@
+---
+octavia:
+  - |
+    The driver agent slots of ``network.lb_mgmt.attachments.driver_agent`` no
+    longer stop together at a release. Each slot but the first waits in a
+    preStop hook, for at most
+    ``pod.driver_agent.stop_after_previous.timeout`` seconds, until the
+    Deployment of the slot before it is replaced and ready. A Role lets the
+    pods read those Deployments. ``enabled: false`` gives the old behaviour.
+...

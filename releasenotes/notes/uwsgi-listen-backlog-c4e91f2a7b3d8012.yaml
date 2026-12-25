@@ -1,0 +1,11 @@
+---
+features:
+  - |
+    Set the uWSGI ``listen`` socket backlog to ``1024`` across all
+    OpenStack-Helm charts that run under uWSGI. Previously ``listen``
+    was unset, leaving uWSGI at its compiled default of ``100``
+    connections even though Linux 5.4+ initializes pod network
+    namespaces with ``net.core.somaxconn = 4096``. Raising the default
+    to ``1024`` prevents socket listen-queue overflows under burst
+    API load while staying safely below the kernel ceiling.
+...

@@ -33,12 +33,12 @@ function kube_ceph_keyring_gen () {
 set -ex
 if [ "x$STORAGE_BACKEND" == "xceph-rgw" ]; then
   ceph -s
-  if USERINFO=$(ceph auth get client.bootstrap-rgw); then
+  if USERINFO=$(ceph auth get {{ .Values.conf.rgw_bootstrap.entity }}); then
     KEYSTR=$(echo $USERINFO | sed 's/.*\( key = .*\) caps mon.*/\1/')
     echo $KEYSTR  > ${KEYRING}
   else
     #NOTE(Portdirect): Determine proper privs to assign keyring
-    ceph auth get-or-create client.bootstrap-rgw \
+    ceph auth get-or-create {{ .Values.conf.rgw_bootstrap.entity }} \
       mon "allow profile bootstrap-rgw" \
       -o ${KEYRING}
   fi

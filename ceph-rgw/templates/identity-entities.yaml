@@ -55,7 +55,7 @@ is find-or-create.
 */}}
 {{- $domains := dict }}
 {{- $projects := dict }}
-{{- $roles := dict "member" true }}
+{{- $roles := dict }}
 {{- range $userClass := $serviceUsers }}
 {{- $auth := index $envAll.Values.endpoints.identity.auth $userClass }}
 {{- if ne (lower $auth.user_domain_name) "default" }}
@@ -159,8 +159,8 @@ spec:
 {{- if not (kindIs "slice" $roleList) }}
 {{- $roleList = splitList "," $auth.role }}
 {{- end }}
-{{- /* The service roles, plus the member role the ks-user job always adds. */}}
-{{- range $role := append $roleList "member" | uniq }}
+{{- /* The same roles the ks-user job assigns, no more. */}}
+{{- range $role := $roleList | uniq }}
 {{- $role = trim $role }}
 ---
 apiVersion: {{ $apiVersion }}

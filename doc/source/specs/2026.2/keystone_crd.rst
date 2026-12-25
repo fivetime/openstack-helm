@@ -102,8 +102,8 @@ by their full names, such as ``services.keystone.osh.openstack.org``.
 ``metadata.name`` is the Kubernetes name, chosen by the chart that renders the
 resource. ``spec.name`` is the Keystone name. The two are independent for two
 reasons. First, several charts need the same Keystone objects: the ``service``
-domain, the ``service`` project, and the ``admin``, ``service`` and ``member``
-roles. Each chart declares its own resource for them, such as
+domain, the ``service`` project, and the ``admin`` and ``service`` roles. Each
+chart declares its own resource for them, such as
 ``cinder-service`` and ``glance-service``. Because reconciliation looks an
 object up and creates it only if it is missing, all of those resources converge
 on one Keystone object. Second, a Keystone name does not have to be a valid
@@ -177,8 +177,8 @@ Example
 
 These are the resources the Cinder chart renders for one of its service users
 and for its catalog entry, in the order the controller handles them. That user
-holds the ``admin``, ``service`` and ``member`` roles. The shared domain,
-project and roles are declared by every chart that needs them:
+holds the ``admin`` and ``service`` roles. The shared domain, project and roles
+are declared by every chart that needs them:
 
 .. code-block:: yaml
 
@@ -222,15 +222,6 @@ project and roles are declared by every chart that needs them:
       name: service
     ---
     apiVersion: keystone.osh.openstack.org/v1alpha1
-    kind: Role
-    metadata:
-      name: cinder-member
-    spec:
-      keystoneRef:
-        name: keystone
-      name: member
-    ---
-    apiVersion: keystone.osh.openstack.org/v1alpha1
     kind: User
     metadata:
       name: cinder-cinder
@@ -272,22 +263,6 @@ project and roles are declared by every chart that needs them:
         name: keystone
       role:
         name: service
-      user:
-        name: cinder
-        domain: service
-      project:
-        name: service
-        domain: service
-    ---
-    apiVersion: keystone.osh.openstack.org/v1alpha1
-    kind: RoleAssignment
-    metadata:
-      name: cinder-cinder-member
-    spec:
-      keystoneRef:
-        name: keystone
-      role:
-        name: member
       user:
         name: cinder
         domain: service
@@ -603,12 +578,20 @@ For every service user, a converted chart renders a ``User`` and the
 ``Project`` that user needs. It also renders a ``Domain`` for the user domain
 and for the project domain, unless that domain is ``Default``, which always
 exists. It adds a ``Role`` and a ``RoleAssignment`` for each role in
-``endpoints.identity.auth.<userClass>.role``, and for the ``member`` role that
-``ks-user.sh`` always adds. It renders a ``Service`` for every service type the
-chart owns, and an ``Endpoint`` for each type that the ks-endpoints job
-publishes, which is not always all of them. These are the same objects the
-three jobs create, but each one is now a separate resource that can be
-inspected.
+``endpoints.identity.auth.<userClass>.role``. It renders a ``Service`` for every
+service type the chart owns, and an ``Endpoint`` for each type that the
+ks-endpoints job publishes, which is not always all of them. These are the same
+objects the three jobs create, but each one is now a separate resource that can
+be inspected.
+
+``ks-user.sh`` appears to add the ``member`` role as well, but it does not.
+Its ``ks_assign_user_role`` function resolves the role from
+``SERVICE_OS_ROLE``, which still holds the last service role, so the final
+call assigns that role a second time. This has been the case since multiple
+roles were supported, in 2018. The charts therefore do not render a ``member``
+assignment, and none is needed: every service user holds ``admin``, which
+implies ``member`` through the role chain that ``keystone-manage bootstrap``
+creates.
 
 Ordering and readiness
 ~~~~~~~~~~~~~~~~~~~~~~
@@ -825,9 +808,9 @@ provider is the ID that Keystone returns after the create, so adopting an
 existing object means writing that ID into the ``crossplane.io/external-name``
 annotation, and a chart does not know it. The design above depends on the
 opposite behaviour. Several charts declare the ``service`` domain, the
-``service`` project and the ``admin``, ``service`` and ``member`` roles, and
-they converge on one Keystone object because reconciliation looks the object up
-before creating it. With managed resources the first chart would create the
+``service`` project and the ``admin`` and ``service`` roles, and they converge
+on one Keystone object because reconciliation looks the object up before
+creating it. With managed resources the first chart would create the
 domain and every later one would fail, because Keystone requires domain names
 to be unique and answers the second create with a conflict.
 

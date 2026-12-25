@@ -1,0 +1,12 @@
+---
+ceilometer:
+  - |
+    Map the per-volume I/O meters ``volume.read.requests``,
+    ``volume.read.bytes``, ``volume.write.requests`` and
+    ``volume.write.bytes`` to the Gnocchi ``volume`` resource, with a new
+    ``ceilometer-volume-io`` archive policy that keeps their rate. The
+    meters come from Nova's ``volume.usage`` notification, which a compute
+    sends once ``[DEFAULT] volume_usage_poll_interval`` is set and
+    unversioned notifications are enabled. Without that setting nothing
+    changes.
+...

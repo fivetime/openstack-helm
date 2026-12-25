@@ -961,6 +961,17 @@ conf:
         definition:
           - granularity: 5 minutes
             timespan: 30 days
+      # The counters of Nova's volume.usage notification are cumulative, so
+      # a reader wants their rate.
+      - name: ceilometer-volume-io
+        aggregation_methods:
+          - mean
+          - rate:mean
+          - rate:sum
+        back_window: 0
+        definition:
+          - granularity: 5 minutes
+            timespan: 30 days
     resources:
       - resource_type: identity
         metrics:
@@ -1149,6 +1160,24 @@ conf:
           snapshot.size: null
           volume.snapshot.size: null
           volume.backup.size: null
+          # Nova's volume.usage notification ([DEFAULT]
+          # volume_usage_poll_interval on the computes). It names the project
+          # and user of the instance the volume is attached to, not of the
+          # volume, so these metrics must not update the volume resource.
+          # update_resource needs a Ceilometer that knows it (the
+          # fivetime/openstack-ceilometer fork); another one ignores it.
+          volume.read.requests:
+            archive_policy_name: ceilometer-volume-io
+            update_resource: false
+          volume.read.bytes:
+            archive_policy_name: ceilometer-volume-io
+            update_resource: false
+          volume.write.requests:
+            archive_policy_name: ceilometer-volume-io
+            update_resource: false
+          volume.write.bytes:
+            archive_policy_name: ceilometer-volume-io
+            update_resource: false
           backup.size: null
           volume.manage_existing.start: null
           volume.manage_existing.end: null

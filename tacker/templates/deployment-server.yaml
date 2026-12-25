@@ -12,6 +12,13 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */}}
 
+{{- define "tackerServerReadinessProbeTemplate" }}
+httpGet:
+  scheme: HTTP
+  path: /
+  port: 9890
+{{- end }}
+
 {{- if .Values.manifests.deployment_server }}
 {{- $envAll := . }}
 {{- $mounts_tacker_server := .Values.pod.mounts.tacker_server.tacker_server }}
@@ -63,6 +70,7 @@ spec:
             - /bin/bash
             - -c
             - /tmp/tacker-server.sh
+{{ dict "envAll" $envAll "component" "server" "container" "tacker_server" "type" "readiness" "probeTemplate" (include "tackerServerReadinessProbeTemplate" $envAll | fromYaml) | include "helm-toolkit.snippets.kubernetes_probe" | indent 10 }}
           volumeMounts:
 {{ if $mounts_tacker_server.volumeMounts }}{{ toYaml $mounts_tacker_server.volumeMounts | indent 10 }}{{ end }}
           - name: localtime

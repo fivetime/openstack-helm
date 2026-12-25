@@ -1,0 +1,8 @@
+---
+fixes:
+  - |
+    The ``tacker-server`` Deployment has a readiness probe
+    (``pod.probes.server.tacker_server.readiness``). Without one a new pod
+    counted as ready before it listened, so a rolling update stopped the old
+    pods too early and the API refused connections until the new ones were up.
+...

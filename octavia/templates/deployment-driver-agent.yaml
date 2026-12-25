@@ -31,10 +31,18 @@ reachability used to force: hostNetwork, dnsPolicy, nodeSelector, the
 /run/openvswitch hostPath, and the update strategy -- a slot owns one
 Neutron port, and a RollingUpdate would have the old and the new pod bind
 the same logical switch port at once, so a slot recreates.
+
+A release changes every slot at the same moment, which would stop all of
+them together. So each slot but the first waits in its preStop for the
+slot before it to be replaced and ready (pod.driver_agent.stop_after_previous),
+and the agents are away one at a time.
 */}}
 {{- define "octavia.driver_agent.deployment" }}
 {{- $envAll := .envAll }}
 {{- $slot := .slot }}
+{{- $previous := .previous }}
+{{- $stopAfter := $envAll.Values.pod.driver_agent.stop_after_previous }}
+{{- $waits := and $slot $previous $stopAfter.enabled }}
 {{- $lbMgmt := $envAll.Values.network.lb_mgmt }}
 {{- $mounts_octavia_driver_agent := $envAll.Values.pod.mounts.octavia_driver_agent.octavia_driver_agent }}
 {{- $mounts_octavia_driver_agent_init := $envAll.Values.pod.mounts.octavia_driver_agent.init_container }}
@@ -97,6 +105,10 @@ spec:
 {{ tuple "octavia_driver_agent" $envAll | include "helm-toolkit.snippets.kubernetes_pod_runtime_class" | indent 6 }}
       serviceAccountName: {{ $serviceAccountName }}
 {{ dict "envAll" $envAll "application" "octavia_driver_agent" | include "helm-toolkit.snippets.kubernetes_pod_security_context" | indent 6 }}
+{{- if $waits }}
+      # The wait for the slot before, then what the agents need to stop.
+      terminationGracePeriodSeconds: {{ add (int $stopAfter.settle) (int $stopAfter.timeout) (int $stopAfter.shutdown) }}
+{{- end }}
 {{- if not $slot }}
       # The provider agents run in this process and must be reachable from the
       # Neutron management network: workers get no default route (the
@@ -147,6 +159,17 @@ spec:
             - /etc/octavia/octavia.conf
             - --config-dir
             - /etc/octavia/octavia.conf.d
+{{- if $waits }}
+          lifecycle:
+            preStop:
+              exec:
+                command:
+                  - python3
+                  - /tmp/driver-agent-wait-for-slot.py
+                  - octavia-driver-agent-{{ $previous.name }}
+                  - {{ $stopAfter.settle | quote }}
+                  - {{ $stopAfter.timeout | quote }}
+{{- end }}
 {{- with $envAll.Values.network.driver_agent.metrics_port }}
           ports:
             - name: metrics
@@ -175,6 +198,12 @@ spec:
             {{- end }}
             - name: octavia-driver-agents
               mountPath: /var/run/octavia
+{{- if $waits }}
+            - name: octavia-bin
+              mountPath: /tmp/driver-agent-wait-for-slot.py
+              subPath: driver-agent-wait-for-slot.py
+              readOnly: true
+{{- end }}
 {{- if not $slot }}
             - name: run-openvswitch
               mountPath: /var/run/ovn
@@ -231,8 +260,42 @@ data:
 {{ include "octavia.driver_agent.other_agents_conf" $envAll | indent 4 }}
 {{- end }}
 {{- if $slots }}
+{{- if and (gt (len $slots) 1) .Values.pod.driver_agent.stop_after_previous.enabled }}
+---
+# What the preStop of a slot reads: whether the slot before it is back.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: octavia-driver-agent-slots
+rules:
+  - apiGroups:
+      - apps
+    resources:
+      - deployments
+    resourceNames:
 {{- range $slot := $slots }}
-{{ include "octavia.driver_agent.deployment" (dict "envAll" $envAll "slot" $slot) }}
+      - octavia-driver-agent-{{ $slot.name }}
+{{- end }}
+    verbs:
+      - get
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: octavia-driver-agent-slots
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: octavia-driver-agent-slots
+subjects:
+  - kind: ServiceAccount
+    name: {{ $serviceAccountName }}
+    namespace: {{ $envAll.Release.Namespace }}
+{{- end }}
+{{- $previous := dict }}
+{{- range $slot := $slots }}
+{{ include "octavia.driver_agent.deployment" (dict "envAll" $envAll "slot" $slot "previous" $previous.slot) }}
+{{- $_ := set $previous "slot" $slot }}
 {{- end }}
 {{- else }}
 {{ include "octavia.driver_agent.deployment" (dict "envAll" $envAll "slot" nil) }}

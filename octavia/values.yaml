@@ -919,6 +919,19 @@ pod:
     # Two or more, or a release leaves no agent to take the requests.
     ovn_agent: 2
     housekeeping: 1
+  # The Deployments of network.lb_mgmt.attachments.driver_agent.
+  driver_agent:
+    # A release changes every slot at once and each recreates. With this,
+    # a slot but the first stops only after the slot before it is replaced
+    # and ready, so that the agents are not all away together.
+    stop_after_previous:
+      enabled: true
+      # Before the first look, for the release to have reached every slot.
+      settle: 10
+      # How long to wait for the slot before; then the pod stops anyway.
+      timeout: 300
+      # What the agents need to stop, after the wait.
+      shutdown: 60
   # The Deployment of manifests.deployment_ovn_agent.
   ovn_agent:
     # [ovn] agent_ready_file, in the emptyDir at /var/run/octavia. Needs an

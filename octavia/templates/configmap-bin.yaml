@@ -55,4 +55,8 @@ data:
 {{ tuple "bin/_octavia-worker-get-port.sh.tpl" . | include "helm-toolkit.utils.template" | indent 4 }}
   rabbit-init.sh: |
 {{- include "helm-toolkit.scripts.rabbit_init" . | indent 4 }}
+{{- if .Values.manifests.deployment_driver_agent }}
+  driver-agent-wait-for-slot.py: |
+{{ tuple "bin/_driver-agent-wait-for-slot.py.tpl" . | include "helm-toolkit.utils.template" | indent 4 }}
+{{- end }}
 {{- end }}

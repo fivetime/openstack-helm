@@ -804,6 +804,10 @@ conf:
           fields: payload.vip_qos_policy_id
         vip_subnet_id:
           fields: payload.vip_subnet_id
+        provider:
+          fields: payload.provider
+        flavor_id:
+          fields: payload.flavor_id
     - event_type: 'alarm.*'
       traits:
         id:
@@ -1256,9 +1260,18 @@ conf:
           availability_zone: resource_metadata.availability_zone
           vip_address: resource_metadata.vip_address
           provider: resource_metadata.provider
+          flavor_id: resource_metadata.flavor_id
+        event_create: octavia.loadbalancer.create.end
+        event_update: octavia.loadbalancer.update.end
         event_delete: octavia.loadbalancer.delete.end
         event_attributes:
           id: resource_id
+          project_id: project_id
+          name: name
+          availability_zone: availability_zone
+          vip_address: vip_address
+          provider: provider
+          flavor_id: flavor_id
       - resource_type: dns_zone
         metrics:
           dns.zone.status: null

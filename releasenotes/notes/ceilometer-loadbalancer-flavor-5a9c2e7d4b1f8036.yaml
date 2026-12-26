@@ -1,0 +1,9 @@
+---
+ceilometer:
+  - |
+    The ``loadbalancer`` resources in Gnocchi carry the Octavia flavor in
+    ``flavor_id``, and are created and updated from Octavia's
+    ``create.end`` and ``update.end`` notifications as well as by polling.
+    This needs a ceilometer image whose ``ceilometer-upgrade`` adds the
+    attribute to the resource type.
+...

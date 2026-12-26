@@ -1,0 +1,12 @@
+---
+nova:
+  - |
+    Give the nova-compute-incus pod the same termination grace period as
+    nova-compute, ``pod.lifecycle.termination_grace_period.compute.timeout``
+    (180 seconds by default). The DaemonSet set none, so Kubernetes used its
+    default of 30 seconds, while Nova waits up to
+    ``[DEFAULT] graceful_shutdown_timeout`` (180 seconds) for in-flight RPC
+    work and up to ``manager_shutdown_timeout`` (160 seconds) for the
+    manager. A rollout that met a running live migration or a slow instance
+    build killed the service after 30 seconds, in the middle of it.
+...

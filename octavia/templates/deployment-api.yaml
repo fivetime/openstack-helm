@@ -52,6 +52,8 @@ httpGet:
 {{- $mounts_octavia_api_init := .Values.pod.mounts.octavia_api.init_container }}
 {{- $mounts_octavia_driver_agent := .Values.pod.mounts.octavia_driver_agent.octavia_driver_agent }}
 
+{{- $stopWait := .Values.pod.lifecycle.stop_wait.api | int }}
+
 {{- $serviceAccountName := "octavia-api" }}
 {{ tuple $envAll "api" $serviceAccountName | include "helm-toolkit.snippets.kubernetes_pod_rbac_serviceaccount" }}
 
@@ -95,7 +97,7 @@ spec:
 {{ if $envAll.Values.pod.tolerations.octavia.enabled }}
 {{ tuple $envAll "octavia" | include "helm-toolkit.snippets.kubernetes_tolerations" | indent 6 }}
 {{ end }}
-      terminationGracePeriodSeconds: {{ .Values.pod.lifecycle.termination_grace_period.api.timeout | default "30" }}
+      terminationGracePeriodSeconds: {{ add (.Values.pod.lifecycle.termination_grace_period.api.timeout | default 30) $stopWait }}
       initContainers:
 {{ tuple $envAll "api" $mounts_octavia_api_init | include "helm-toolkit.snippets.kubernetes_entrypoint_init_container" | indent 8 }}
       containers:
@@ -107,6 +109,14 @@ spec:
             - uwsgi
             - --ini
             - /etc/octavia/octavia-api-uwsgi.ini
+{{- if $stopWait }}
+          lifecycle:
+            preStop:
+              exec:
+                command:
+                  - sleep
+                  - {{ $stopWait | quote }}
+{{- end }}
           ports:
             - name: o-api
               containerPort: {{ (splitList ":" (index (index .Values.conf.octavia_api_uwsgi "uwsgi") "http-socket") | last) }}
@@ -151,6 +161,15 @@ spec:
             - /etc/octavia/octavia.conf
             - --config-dir
             - /etc/octavia/octavia.conf.d
+{{- /* The api needs its driver agent for as long as it serves. */}}
+{{- if $stopWait }}
+          lifecycle:
+            preStop:
+              exec:
+                command:
+                  - sleep
+                  - {{ $stopWait | quote }}
+{{- end }}
           volumeMounts:
             - name: pod-tmp
               mountPath: /tmp

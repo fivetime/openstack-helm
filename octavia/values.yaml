@@ -975,6 +975,11 @@ pod:
       # Lower than pod.replicas.ovn_agent, or no node with an agent drains.
       ovn_agent:
         min_available: 1
+    # Seconds the api goes on serving once its pod is told to stop: until the
+    # nodes have stopped sending to it, new requests would be refused. Added
+    # to the termination grace period. 0: stop at once.
+    stop_wait:
+      api: 10
     termination_grace_period:
       api:
         timeout: 30

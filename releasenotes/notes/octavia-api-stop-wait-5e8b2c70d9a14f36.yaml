@@ -1,0 +1,7 @@
+---
+octavia:
+  - |
+    The API goes on serving for ``pod.lifecycle.stop_wait.api`` seconds (10)
+    once its pod is told to stop. It used to refuse new requests at once,
+    while nodes were still sending them to it.
+...

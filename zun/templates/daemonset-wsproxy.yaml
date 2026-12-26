@@ -32,6 +32,7 @@ header time and upgrade rates, before zun-wsproxy on loopback sees a byte.
 {{- $mounts_zun_wsproxy_init := .Values.pod.mounts.zun_wsproxy.init_container }}
 
 {{- $edge := .Values.network.wsproxy.edge }}
+{{- $gate := .Values.container_runtime.cri.stream_gate }}
 {{- $port := tuple "websocket_proxy" "internal" "wsproxy" . | include "helm-toolkit.endpoints.endpoint_port_lookup" }}
 
 {{- $serviceAccountName := "zun-wsproxy" }}
@@ -212,6 +213,13 @@ spec:
               subPath: wsproxy-node.conf
               readOnly: true
             {{- end }}
+            {{- if $gate.enabled }}
+            # zun-stream-gate's socket, in the zun-compute pod of this node:
+            # what this proxy may not do itself it asks there, with a permit.
+            - name: stream-gate-socket
+              mountPath: {{ $gate.socket_dir }}
+              readOnly: true
+            {{- end }}
 {{ if $mounts_zun_wsproxy.volumeMounts }}{{ toYaml $mounts_zun_wsproxy.volumeMounts | indent 12 }}{{ end }}
 {{- if $edge.enabled }}
         - name: zun-wsproxy-edge
@@ -271,6 +279,12 @@ spec:
           secret:
             secretName: zun-etc
             defaultMode: 0444
+        {{- if $gate.enabled }}
+        - name: stream-gate-socket
+          hostPath:
+            path: {{ $gate.socket_dir }}
+            type: DirectoryOrCreate
+        {{- end }}
         {{- if $edge.enabled }}
         - name: wsproxy-edge
           emptyDir: {}

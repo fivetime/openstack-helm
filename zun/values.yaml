@@ -123,6 +123,22 @@ container_runtime:
       state_file: /var/run/zun-nri/state        # 与 [DEFAULT] cri_nri_state_file 指向宿主机上的同一个文件
       init_dir: /opt/zun/libexec                # 宿主机上放 zun-init 的目录;--init 的容器从这里挂载它
 
+    # 流代办(zun-stream-gate):CRI 容器的 attach、跟随日志(logs -f)和终端大小,
+    # 需要打开运行时的套接字、读容器日志文件,这些只有 root 能做。计算节点上的
+    # WebSocket 代理(manifests.daemonset_wsproxy)租户能连到,不以 root 运行,
+    # 所以由它代办:开启后在 zun-compute 的 Pod 里多跑一个容器,root 但不是特权
+    # 容器,只监听一个本机套接字,只接受 zun-compute 封好的许可,只做四件事
+    # (查容器状态、要 attach 地址、读该容器的日志、读终端大小),不执行任何命令。
+    # 流量不经过它:代理拿到地址后自己连运行时。
+    # 不开时代理自己做这些事,只有以 root 运行的代理(非本 chart 的默认)才做得到。
+    # 开启后 chart 自动写 [websocket_proxy] gate_socket、gate_key_file、
+    # gate_socket_group(取 zun_wsproxy_node 的 runAsGroup);要求镜像里有
+    # zun-stream-gate 命令。
+    stream_gate:
+      enabled: false
+      socket_dir: /var/run/zun-stream-gate      # 宿主机目录,两个 Pod 共用:代办在里面建套接字,代理只读挂载
+      key_dir: /var/run/zun-stream-gate-key     # 宿主机目录,只有 zun-compute 和代办能看到:封许可用的密钥
+
     # Kata Containers 配置
     kata:
       enabled: false                           # 是否启用 Kata
@@ -584,6 +600,17 @@ pod:
       limits:
         memory: "128Mi"
         cpu: "500m"
+
+    # 流代办(container_runtime.cri.stream_gate.enabled 时)。实测:空闲约 150 MiB、
+    # 不占 CPU;约 100 个同时的 attach / logs -f 会话占四分之一个核、约 170 MiB。
+    # 它是单进程,一个核是上限。
+    stream_gate:
+      requests:
+        memory: "192Mi"
+        cpu: "50m"
+      limits:
+        memory: "512Mi"
+        cpu: "1000m"
 
     # 计算服务资源
     compute:

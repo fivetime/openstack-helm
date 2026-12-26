@@ -31,6 +31,8 @@ limitations under the License.
 {{- $probeHelper = .Values.conf.zun.DEFAULT.probe_helper_path }}
 {{- end }}
 {{- $nri := .Values.container_runtime.cri.nri }}
+{{- $gate := .Values.container_runtime.cri.stream_gate }}
+{{- $criLogRoot := trimSuffix "/" (.Values.conf.zun.DEFAULT.cri_log_root | default "/var/log/zun/capsules") }}
 {{- $mounts_zun_compute_init := .Values.pod.mounts.zun_compute.init_container }}
 
 {{- $serviceAccountName := "zun-compute" }}
@@ -250,6 +252,89 @@ spec:
             - name: zun-nri-init
               mountPath: {{ $nri.init_dir }}
         {{- end }}
+        {{- if $gate.enabled }}
+        # What the node's stream proxy may not do itself: ask the runtime
+        # about a container, ask it for an attach address, read a container's
+        # log files and the terminal size left for it. The proxy is reachable
+        # by tenants and so holds no root; this is root, takes nothing but a
+        # permit zun-compute sealed, runs no command, and listens on a socket
+        # only the proxy's group can open. The stream itself does not pass
+        # through here: the proxy dials the address it is handed.
+        # Beside zun-compute and not in it, so that a stream costs
+        # zun-compute nothing and this is restarted alone if it dies.
+        - name: zun-stream-gate
+{{ tuple $envAll "zun_compute" | include "helm-toolkit.snippets.image" | indent 10 }}
+{{ tuple $envAll $envAll.Values.pod.resources.stream_gate | include "helm-toolkit.snippets.kubernetes_resources" | indent 10 }}
+          securityContext:
+            runAsUser: 0
+            privileged: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+              # To give its socket to the proxy's group, and nothing else.
+              add:
+                - CHOWN
+          env:
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            # Plain threads: one a session, none of them shared with a hub.
+            - name: OS_ZUN_DISABLE_EVENTLET_PATCHING
+              value: "true"
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              if [ -f "/etc/zun/nodes/${NODE_NAME}.conf" ]; then
+                exec zun-stream-gate --config-file /etc/zun/zun.conf \
+                  --config-file "/etc/zun/nodes/${NODE_NAME}.conf"
+              fi
+              exec zun-stream-gate --config-file /etc/zun/zun.conf
+          livenessProbe:
+            exec:
+              command:
+                - python3
+                - -c
+                - |
+                  import socket
+                  s = socket.socket(socket.AF_UNIX)
+                  s.settimeout(3)
+                  s.connect("{{ $gate.socket_dir }}/gate.sock")
+            initialDelaySeconds: 20
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+          volumeMounts:
+            - name: zun-etc
+              mountPath: /etc/zun/zun.conf
+              subPath: zun.conf
+              readOnly: true
+            {{- range $node, $conf := .Values.conf.zun_compute_nodes }}
+            - name: zun-etc
+              mountPath: /etc/zun/nodes/{{ $node }}.conf
+              subPath: zun-compute-node-{{ $node }}.conf
+              readOnly: true
+            {{- end }}
+            {{- if .Values.conf.zun.DEFAULT.log_config_append }}
+            - name: zun-etc
+              mountPath: {{ .Values.conf.zun.DEFAULT.log_config_append }}
+              subPath: {{ base .Values.conf.zun.DEFAULT.log_config_append }}
+              readOnly: true
+            {{- end }}
+            - name: stream-gate-runtime
+              mountPath: {{ dir .Values.container_runtime.cri.socket_path }}
+              readOnly: true
+            - name: stream-gate-logs
+              mountPath: {{ $criLogRoot }}
+              readOnly: true
+            - name: stream-gate-socket
+              mountPath: {{ $gate.socket_dir }}
+            - name: stream-gate-key
+              mountPath: {{ $gate.key_dir }}
+        {{- end }}
       volumes:
         # ═══════════════════════════════════════════════════════════
         # 基本配置卷
@@ -284,6 +369,29 @@ spec:
         - name: zun-nri-init
           hostPath:
             path: {{ $nri.init_dir }}
+            type: DirectoryOrCreate
+        {{- end }}
+        {{- if $gate.enabled }}
+        # The directory and not the socket: the runtime makes a new socket
+        # when it restarts, and a mount of the old one would hold the dead.
+        - name: stream-gate-runtime
+          hostPath:
+            path: {{ dir .Values.container_runtime.cri.socket_path }}
+            type: DirectoryOrCreate
+        - name: stream-gate-logs
+          hostPath:
+            path: {{ $criLogRoot }}
+            type: DirectoryOrCreate
+        # Shared with the node's stream proxy, which mounts it read-only.
+        - name: stream-gate-socket
+          hostPath:
+            path: {{ $gate.socket_dir }}
+            type: DirectoryOrCreate
+        # Shared with zun-compute alone (it has the host's /run): the key
+        # permits are sealed with. Never mounted into the proxy.
+        - name: stream-gate-key
+          hostPath:
+            path: {{ $gate.key_dir }}
             type: DirectoryOrCreate
         {{- end }}
 

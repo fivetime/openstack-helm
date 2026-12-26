@@ -187,6 +187,24 @@ limitations under the License.
 {{- $_ := set .Values.conf.zun.websocket_proxy "base_url" (printf "%s://%s:%s/" $websocket_scheme $websocket_host (toString $websocket_port)) -}}
 {{- end -}}
 
+{{/*
+zun-stream-gate (container_runtime.cri.stream_gate): zun-compute seals a
+permit with the key, the node's proxy asks at the socket, and the gate opens
+the socket to the proxy's group. One set of paths for the three of them.
+*/}}
+{{- if .Values.container_runtime.cri.stream_gate.enabled -}}
+{{- $gate := .Values.container_runtime.cri.stream_gate -}}
+{{- if empty .Values.conf.zun.websocket_proxy.gate_socket -}}
+{{- $_ := set .Values.conf.zun.websocket_proxy "gate_socket" (printf "%s/gate.sock" $gate.socket_dir) -}}
+{{- end -}}
+{{- if empty .Values.conf.zun.websocket_proxy.gate_key_file -}}
+{{- $_ := set .Values.conf.zun.websocket_proxy "gate_key_file" (printf "%s/key" $gate.key_dir) -}}
+{{- end -}}
+{{- if not (hasKey .Values.conf.zun.websocket_proxy "gate_socket_group") -}}
+{{- $_ := set .Values.conf.zun.websocket_proxy "gate_socket_group" (toString (int .Values.pod.security_context.zun_wsproxy_node.pod.runAsGroup)) -}}
+{{- end -}}
+{{- end -}}
+
 {{/* Docker configuration */}}
 {{- if empty .Values.conf.zun.docker.api_url -}}
 {{- $docker_socket := .Values.container_runtime.docker.socket_path -}}

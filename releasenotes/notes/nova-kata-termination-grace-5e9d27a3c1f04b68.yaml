@@ -1,0 +1,10 @@
+---
+nova:
+  - |
+    Give the Kata compute pod the compute termination grace period
+    (``pod.lifecycle.termination_grace_period.compute.timeout``, 180 seconds
+    by default). The DaemonSet set none, so the pod had the 30 seconds of
+    Kubernetes while the graceful shutdown of Nova waits up to 180 seconds
+    for the operations in progress, and a pod deleted during a slow build or
+    a live migration was killed before Nova had finished.
+...

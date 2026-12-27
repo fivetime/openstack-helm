@@ -1,0 +1,7 @@
+---
+ceilometer:
+  - |
+    The event definitions include ``k8s.platform_pod.*``, the pods platform
+    services run for tenants, with their user and service. The image must have
+    the matching ``k8s_platform_pod`` resource type.
+...

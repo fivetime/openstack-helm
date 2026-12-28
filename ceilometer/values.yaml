@@ -907,8 +907,6 @@ conf:
           fields: payload.runtime_class
         qos_class:
           fields: payload.qos_class
-        platform_workload:
-          fields: payload.platform_workload
         status:
           fields: payload.phase
         allocation_basis:

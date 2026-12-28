@@ -120,6 +120,10 @@ container_runtime:
     nri:
       enabled: false
       socket_path: /var/run/nri/nri.sock        # containerd 的 NRI socket(Pod 内路径,宿主机 /run 挂在 /var/run)
+      # 只服务这个运行时(containerd、cri-o,按它自报的名字),连到别的就退出。
+      # 同一节点上还有 cri-o 时要设:两者默认监听同一个 socket,后启动的占住它。
+      # 需要 zun-nri 支持 -runtime(fork 2026-12-28 起),空 = 不检查。
+      runtime: ""
       state_file: /var/run/zun-nri/state        # 与 [DEFAULT] cri_nri_state_file 指向宿主机上的同一个文件
       init_dir: /opt/zun/libexec                # 宿主机上放 zun-init 的目录;--init 的容器从这里挂载它
 

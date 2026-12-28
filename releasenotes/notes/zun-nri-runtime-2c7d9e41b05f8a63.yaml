@@ -1,0 +1,9 @@
+---
+zun:
+  - |
+    ``container_runtime.cri.nri.runtime`` names the only runtime the zun-nri
+    plugin serves. Set it to ``containerd`` where CRI-O runs on the same host:
+    both listen at ``/var/run/nri/nri.sock`` by default and the one started
+    last is found there. The image must have a plugin that knows
+    ``-runtime``. Empty, the default, checks nothing.
+...

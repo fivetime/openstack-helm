@@ -245,6 +245,9 @@ spec:
               exec /usr/local/libexec/zun/zun-nri \
                 -socket {{ $nri.socket_path }} \
                 -state-file {{ $nri.state_file }} \
+{{- if $nri.runtime }}
+                -runtime {{ $nri.runtime }} \
+{{- end }}
                 -init {{ $nri.init_dir }}/zun-init
           volumeMounts:
             - name: host-run

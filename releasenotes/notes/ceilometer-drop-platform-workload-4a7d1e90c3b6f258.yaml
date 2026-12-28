@@ -1,0 +1,5 @@
+---
+upgrade:
+  - |
+    ceilometer: ``k8s.pod.*`` events no longer have a ``platform_workload``
+    trait; kubemeter stopped sending the field.

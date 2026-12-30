@@ -28,6 +28,10 @@ labels:
   compute_incus:
     node_selector_key: openstack-incus-compute-node
     node_selector_value: enabled
+  # Zun's compute nodes (the zun chart's labels.compute).
+  compute_zun:
+    node_selector_key: openstack-compute-node
+    node_selector_value: enabled
   central:
     node_selector_key: openstack-control-plane
     node_selector_value: enabled
@@ -53,6 +57,9 @@ images:
     # A Ceilometer image with the Incus inspector (ceilometer/compute/virt/
     # incus); required with manifests.daemonset_compute_incus.
     ceilometer_compute_incus: null
+    # A Ceilometer image with the "zun" polling namespace (ceilometer/
+    # container/records.py); required with manifests.daemonset_compute_zun.
+    ceilometer_compute_zun: null
     ceilometer_ipmi: quay.io/airshipit/ceilometer:2026.2-ubuntu_resolute
     ceilometer_notification: quay.io/airshipit/ceilometer:2026.2-ubuntu_resolute
     dep_check: quay.io/airshipit/kubernetes-entrypoint:latest-ubuntu_noble
@@ -1780,6 +1787,28 @@ conf:
         interval: 600
         meters:
           - "*"
+  # The polling agent on Zun's compute nodes (manifests.daemonset_compute_zun):
+  # ceilometer-zun.conf follows ceilometer.conf. record_dir is Zun's
+  # [metering] record_dir, on the host; mounted read-only.
+  ceilometer_compute_zun:
+    zun:
+      record_dir: /run/zun/metering
+    polling:
+      cfg_file: /etc/ceilometer/polling-zun.yaml
+  # What containers and capsules hold. With this agent deployed and seen
+  # to report, take these six out of the central agent's polling: the two
+  # may overlap (the samples are the same), but a gap is not made up.
+  polling_zun:
+    sources:
+      - name: zun_records
+        interval: 60
+        meters:
+          - container.cpu
+          - container.memory
+          - container.disk
+          - capsule.cpu
+          - capsule.memory
+          - capsule.disk
   # The Kata compute's polling agent (manifests.daemonset_compute_kata):
   # ceilometer-kata.conf follows ceilometer.conf.
   ceilometer_compute_kata:
@@ -2150,6 +2179,9 @@ pod:
     # The Incus agent needs no host access; it runs as ceilometer.
     ceilometer_compute_incus:
       uid: 42424
+    # Zun's records are readable by anyone on the host.
+    ceilometer_compute_zun:
+      uid: 42424
   mounts:
     ceilometer_compute:
       init_container: null
@@ -2164,6 +2196,11 @@ pod:
     ceilometer_compute_incus:
       init_container: null
       ceilometer_compute_incus:
+        volumeMounts:
+        volumes:
+    ceilometer_compute_zun:
+      init_container: null
+      ceilometer_compute_zun:
         volumeMounts:
         volumes:
     ceilometer_central:
@@ -2192,6 +2229,7 @@ pod:
     ceilometer_compute: []
     ceilometer_compute_kata: []
     ceilometer_compute_incus: []
+    ceilometer_compute_zun: []
     ceilometer_central: []
     ceilometer_ipmi: []
     ceilometer_notification: []
@@ -2200,6 +2238,7 @@ pod:
   # polling heartbeat socket from a volume added in pod.mounts.
   sidecars:
     ceilometer_central: []
+    ceilometer_compute_zun: []
   replicas:
     central: 1
     notification: 1
@@ -2289,6 +2328,7 @@ manifests:
   daemonset_compute: true
   daemonset_compute_kata: false
   daemonset_compute_incus: false
+  daemonset_compute_zun: false
   daemonset_ipmi: false
   deployment_notification: true
   job_bootstrap: true

@@ -1,0 +1,11 @@
+---
+ceilometer:
+  - |
+    Add an optional DaemonSet, ``manifests.daemonset_compute_zun``, running
+    a polling agent on Zun's compute nodes. It samples what containers and
+    capsules hold from the records zun-compute keeps on the node
+    (``conf.ceilometer_compute_zun.zun.record_dir``, mounted read-only),
+    without asking Zun's API, so they go on being sampled while zun-compute
+    is down. It needs a Ceilometer image with the ``zun`` polling namespace
+    (``images.tags.ceilometer_compute_zun``).
+...

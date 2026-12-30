@@ -1,0 +1,181 @@
+{{/*
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+   http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/}}
+
+{{/*
+The polling agent on Zun's compute nodes: it samples what containers and
+capsules hold (cpu, memory, disk) from the records zun-compute keeps on the
+node (Zun's [metering] record_dir), asking nothing of Zun's API or of
+Keystone, so they go on being sampled while zun-compute is down. The
+directory is mounted read-only; which host the records are of is in the
+records themselves. ceilometer-zun.conf and the polling file of
+conf.polling_zun follow ceilometer.conf.
+*/}}
+
+{{- if .Values.manifests.daemonset_compute_zun }}
+{{- $envAll := . }}
+
+{{- $mounts_ceilometer_compute_zun := .Values.pod.mounts.ceilometer_compute_zun.ceilometer_compute_zun }}
+{{- $mounts_ceilometer_compute_zun_init := .Values.pod.mounts.ceilometer_compute_zun.init_container }}
+
+{{- $serviceAccountName := "ceilometer-compute-zun" }}
+{{ tuple $envAll "compute" $serviceAccountName | include "helm-toolkit.snippets.kubernetes_pod_rbac_serviceaccount" }}
+
+{{- $etcSources := .Values.pod.etcSources.ceilometer_compute_zun }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ceilometer-compute-zun-etc
+type: Opaque
+data:
+  ceilometer-zun.conf: {{ include "helm-toolkit.utils.to_oslo_conf" .Values.conf.ceilometer_compute_zun | b64enc }}
+  polling-zun.yaml: {{ toYaml .Values.conf.polling_zun | b64enc }}
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: ceilometer-compute-zun
+  annotations:
+    {{ tuple $envAll | include "helm-toolkit.snippets.release_uuid" }}
+  labels:
+{{ tuple $envAll "ceilometer" "compute-zun" | include "helm-toolkit.snippets.kubernetes_metadata_labels" | indent 4 }}
+spec:
+  selector:
+    matchLabels:
+{{ tuple $envAll "ceilometer" "compute-zun" | include "helm-toolkit.snippets.kubernetes_metadata_labels" | indent 6 }}
+{{ tuple $envAll "compute" | include "helm-toolkit.snippets.kubernetes_upgrades_daemonset" | indent 2 }}
+  template:
+    metadata:
+      labels:
+{{ tuple $envAll "ceilometer" "compute-zun" | include "helm-toolkit.snippets.kubernetes_metadata_labels" | indent 8 }}
+      annotations:
+{{ tuple $envAll | include "helm-toolkit.snippets.release_uuid" | indent 8 }}
+        configmap-bin-hash: {{ tuple "configmap-bin.yaml" . | include "helm-toolkit.utils.hash" }}
+        secret-etc-hash: {{ tuple "secret-etc.yaml" . | include "helm-toolkit.utils.hash" }}
+        zun-etc-hash: {{ list .Values.conf.ceilometer_compute_zun .Values.conf.polling_zun | toJson | sha256sum }}
+{{ tuple "ceilometer_compute_zun" . | include "helm-toolkit.snippets.custom_pod_annotations" | indent 8 }}
+    spec:
+      serviceAccountName: {{ $serviceAccountName }}
+      affinity:
+{{ tuple $envAll "ceilometer" "compute-zun" | include "helm-toolkit.snippets.kubernetes_pod_anti_affinity" | indent 8 }}
+      nodeSelector:
+        {{ .Values.labels.compute_zun.node_selector_key }}: {{ .Values.labels.compute_zun.node_selector_value }}
+{{ if $envAll.Values.pod.tolerations.ceilometer.enabled }}
+{{ tuple $envAll "ceilometer" | include "helm-toolkit.snippets.kubernetes_tolerations" | indent 6 }}
+{{ end }}
+      initContainers:
+{{ tuple $envAll "compute" $mounts_ceilometer_compute_zun_init | include "helm-toolkit.snippets.kubernetes_entrypoint_init_container" | indent 8 }}
+{{- $heartbeat := dig "polling" "heartbeat_socket_dir" "" .Values.conf.ceilometer }}
+{{- if $heartbeat }}
+        # The polling heartbeat's directory is the agent user's.
+        - name: heartbeat-dir-owner
+{{ tuple $envAll "ceilometer_compute_zun" | include "helm-toolkit.snippets.image" | indent 10 }}
+          securityContext:
+            runAsUser: 0
+          command:
+            - chown
+            - "{{ .Values.pod.user.ceilometer_compute_zun.uid }}:{{ .Values.pod.user.ceilometer_compute_zun.uid }}"
+            - {{ $heartbeat }}
+{{ if $mounts_ceilometer_compute_zun.volumeMounts }}          volumeMounts:
+{{ toYaml $mounts_ceilometer_compute_zun.volumeMounts | indent 12 }}{{ end }}
+{{- end }}
+      containers:
+        - name: ceilometer-compute-zun
+{{ tuple $envAll "ceilometer_compute_zun" | include "helm-toolkit.snippets.image" | indent 10 }}
+{{ tuple $envAll $envAll.Values.pod.resources.compute | include "helm-toolkit.snippets.kubernetes_resources" | indent 10 }}
+          securityContext:
+            runAsUser: {{ .Values.pod.user.ceilometer_compute_zun.uid }}
+            runAsGroup: {{ .Values.pod.user.ceilometer_compute_zun.uid }}
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+          command:
+            - ceilometer-polling
+            - --polling-namespaces
+            - zun
+            - --config-file
+            - /etc/ceilometer/ceilometer.conf
+            - --config-file
+            - /etc/ceilometer/ceilometer-zun.conf
+            - --config-dir
+            - /etc/ceilometer/ceilometer.conf.d
+          volumeMounts:
+            - name: pod-tmp
+              mountPath: /tmp
+            - name: oslo-lock-path
+              mountPath: {{ .Values.conf.ceilometer.oslo_concurrency.lock_path }}
+            - name: pod-etc-ceilometer
+              mountPath: /etc/ceilometer
+            - name: ceilometer-etc
+              mountPath: /etc/ceilometer/ceilometer.conf
+              subPath: ceilometer.conf
+              readOnly: true
+            - name: ceilometer-compute-zun-etc
+              mountPath: /etc/ceilometer/ceilometer-zun.conf
+              subPath: ceilometer-zun.conf
+              readOnly: true
+            - name: ceilometer-compute-zun-etc
+              mountPath: /etc/ceilometer/polling-zun.yaml
+              subPath: polling-zun.yaml
+              readOnly: true
+            - name: ceilometer-etc-snippets
+              mountPath: /etc/ceilometer/ceilometer.conf.d/
+              readOnly: true
+            - name: ceilometer-etc
+              mountPath: /etc/ceilometer/pipeline.yaml
+              subPath: pipeline.yaml
+              readOnly: true
+            - name: ceilometer-etc
+              mountPath: /etc/ceilometer/gnocchi_resources.yaml
+              subPath: gnocchi_resources.yaml
+              readOnly: true
+            - name: zun-records
+              mountPath: {{ .Values.conf.ceilometer_compute_zun.zun.record_dir }}
+              readOnly: true
+{{ if $mounts_ceilometer_compute_zun.volumeMounts }}{{ toYaml $mounts_ceilometer_compute_zun.volumeMounts | indent 12 }}{{ end }}
+{{- with .Values.pod.sidecars.ceilometer_compute_zun }}
+{{ toYaml . | indent 8 }}
+{{- end }}
+      volumes:
+        - name: pod-tmp
+          emptyDir: {}
+        - name: oslo-lock-path
+          emptyDir: {}
+        - name: pod-etc-ceilometer
+          emptyDir: {}
+        - name: ceilometer-etc
+          secret:
+            secretName: ceilometer-etc
+            defaultMode: 0444
+        - name: ceilometer-compute-zun-etc
+          secret:
+            secretName: ceilometer-compute-zun-etc
+            defaultMode: 0444
+        - name: ceilometer-etc-snippets
+{{- if $etcSources }}
+          projected:
+            sources:
+{{ toYaml $etcSources | indent 14 }}
+{{- else }}
+          emptyDir: {}
+{{ end }}
+        # zun-compute creates the directory if it is missing and never
+        # replaces it, so whichever of the two starts first, both see the
+        # same one. On a filesystem emptied at boot it is empty until
+        # zun-compute has reconciled it, and the agent reports nothing.
+        - name: zun-records
+          hostPath:
+            path: {{ .Values.conf.ceilometer_compute_zun.zun.record_dir }}
+            type: DirectoryOrCreate
+{{ if $mounts_ceilometer_compute_zun.volumes }}{{ toYaml $mounts_ceilometer_compute_zun.volumes | indent 8 }}{{ end }}
+{{- end }}

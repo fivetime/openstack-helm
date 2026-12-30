@@ -25,6 +25,7 @@ of conf.polling_incus follow ceilometer.conf.
 {{- if .Values.manifests.daemonset_compute_incus }}
 {{- $envAll := . }}
 
+{{- $records := dig "compute" "record_dir" "" .Values.conf.ceilometer_compute_incus }}
 {{- $mounts_ceilometer_compute_incus := .Values.pod.mounts.ceilometer_compute_incus.ceilometer_compute_incus }}
 {{- $mounts_ceilometer_compute_incus_init := .Values.pod.mounts.ceilometer_compute_incus.init_container }}
 
@@ -148,6 +149,12 @@ spec:
             - name: incus-metrics
               mountPath: {{ $metricsDir }}
               readOnly: true
+{{- with $records }}
+            # The instances of this node, as nova-compute records them.
+            - name: nova-records
+              mountPath: {{ . }}
+              readOnly: true
+{{- end }}
 {{ if $mounts_ceilometer_compute_incus.volumeMounts }}{{ toYaml $mounts_ceilometer_compute_incus.volumeMounts | indent 12 }}{{ end }}
       volumes:
         - name: pod-tmp
@@ -176,5 +183,11 @@ spec:
           secret:
             secretName: {{ .Values.ceilometer_incus.metrics.secret_name }}
             defaultMode: 0440
+{{- with $records }}
+        - name: nova-records
+          hostPath:
+            path: {{ . }}
+            type: DirectoryOrCreate
+{{- end }}
 {{ if $mounts_ceilometer_compute_incus.volumes }}{{ toYaml $mounts_ceilometer_compute_incus.volumes | indent 8 }}{{ end }}
 {{- end }}

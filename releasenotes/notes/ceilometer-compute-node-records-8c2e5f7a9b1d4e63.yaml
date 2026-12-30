@@ -1,0 +1,11 @@
+---
+features:
+  - |
+    The Kata and Incus compute agents of Ceilometer can read the instances
+    of their node from the records nova-compute keeps there instead of
+    asking Nova's API. Set ``compute.instance_discovery_method`` to
+    ``node_records`` and ``compute.record_dir`` to the directory of the
+    records (``/run/nova-metering``) under
+    ``conf.ceilometer_compute_kata`` or ``conf.ceilometer_compute_incus``:
+    the directory of the host is then mounted read-only into the agent.
+    Nothing changes while ``record_dir`` is not set.

@@ -2023,6 +2023,13 @@ pod:
       # then unset this. Unsetting both at once leaves the file on the host
       # and monitoring keeps reading a report that nobody updates.
       host_metrics: ""
+      # Directory below which the driver keeps a record of each instance of
+      # the host for the node's Ceilometer agent, for example
+      # /run/nova-metering. It must be on a file system that a reboot
+      # empties. When set, the pod mounts it, its init container makes the
+      # directory of the compute service there, and the driver's
+      # metering_record_directory is set to it. Empty: nothing is written.
+      metering_records: ""
     nova_compute_kata:
       nova_state: /var/lib/nova
       state: /var/lib/nova-kata

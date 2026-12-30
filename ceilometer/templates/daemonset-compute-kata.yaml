@@ -23,6 +23,7 @@ file of conf.polling_kata follow ceilometer.conf.
 {{- if .Values.manifests.daemonset_compute_kata }}
 {{- $envAll := . }}
 
+{{- $records := dig "compute" "record_dir" "" .Values.conf.ceilometer_compute_kata }}
 {{- $mounts_ceilometer_compute_kata := .Values.pod.mounts.ceilometer_compute_kata.ceilometer_compute_kata }}
 {{- $mounts_ceilometer_compute_kata_init := .Values.pod.mounts.ceilometer_compute_kata.init_container }}
 
@@ -145,6 +146,12 @@ spec:
             - name: machine-id
               mountPath: /etc/machine-id
               readOnly: true
+{{- with $records }}
+            # The instances of this node, as nova-compute records them.
+            - name: nova-records
+              mountPath: {{ . }}
+              readOnly: true
+{{- end }}
 {{ if $mounts_ceilometer_compute_kata.volumeMounts }}{{ toYaml $mounts_ceilometer_compute_kata.volumeMounts | indent 12 }}{{ end }}
       volumes:
         - name: pod-tmp
@@ -176,5 +183,11 @@ spec:
         - name: machine-id
           hostPath:
             path: /etc/machine-id
+{{- with $records }}
+        - name: nova-records
+          hostPath:
+            path: {{ . }}
+            type: DirectoryOrCreate
+{{- end }}
 {{ if $mounts_ceilometer_compute_kata.volumes }}{{ toYaml $mounts_ceilometer_compute_kata.volumes | indent 8 }}{{ end }}
 {{- end }}

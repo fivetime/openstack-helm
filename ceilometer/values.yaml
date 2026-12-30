@@ -1819,6 +1819,13 @@ conf:
     # Nova's API.
     compute:
       instance_discovery_method: naive
+      # With a compute driver that keeps a record of each instance on the
+      # node, set instance_discovery_method to node_records and record_dir
+      # to the directory nova-compute writes below (its pod's
+      # metering_records host path, such as /run/nova-metering): the
+      # directory is then mounted read-only and nova is not asked. The
+      # agent reads the directory named as its own host, which is the
+      # node's hostname as nova-compute's is.
     polling:
       cfg_file: /etc/ceilometer/polling-kata.yaml
   # What the Kata gateway counts for an instance: the VMM's resident
@@ -1861,6 +1868,13 @@ conf:
       hypervisor_inspector: incus
     compute:
       instance_discovery_method: naive
+      # With a compute driver that keeps a record of each instance on the
+      # node, set instance_discovery_method to node_records and record_dir
+      # to the directory nova-compute writes below (its pod's
+      # metering_records host path, such as /run/nova-metering): the
+      # directory is then mounted read-only and nova is not asked. The
+      # agent reads the directory named as its own host, which is the
+      # node's hostname as nova-compute's is.
     incus:
       metrics_url: https://$host:8443
       project: default

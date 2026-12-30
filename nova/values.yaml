@@ -2047,6 +2047,14 @@ pod:
       # then unset this. Unsetting both at once leaves the file on the host
       # and monitoring keeps reading a report that nobody updates.
       host_metrics: ""
+      # Directory below which the driver keeps a record of each instance of
+      # the host for the node's Ceilometer agent, for example
+      # /run/nova-metering. It must be on a file system that a reboot
+      # empties. When set, the pod mounts it, its init container makes the
+      # directory of the compute service there, and the driver's
+      # metering_record_directory is set to it; a driver without that option
+      # writes nothing. Empty: nothing is written.
+      metering_records: ""
   # -- Extra sidecar containers and volumes to inject into the nova API
   ## Deployments. Used e.g. by values_overrides/nova/tls-gateway-and-sidecar.yaml
   ## to add an nginx TLS-terminating sidecar. Keyed per API component.

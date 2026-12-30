@@ -51,6 +51,10 @@ exec:
 {{- if ne (get (default (dict) $novaKataConf.DEFAULT) "compute_driver") "kata.driver.KataDriver" }}
 {{- fail "conf.nova_kata.DEFAULT.compute_driver must be kata.driver.KataDriver" }}
 {{- end }}
+{{- if $hostPaths.metering_records }}
+{{- $novaKataConf = deepCopy $novaKataConf }}
+{{- $_ := set $novaKataConf "kata" (merge (dict "metering_record_directory" $hostPaths.metering_records) (default (dict) $novaKataConf.kata)) }}
+{{- end }}
 {{- if eq .Values.manifests.secret_ks_etc true }}
 {{- $etcSources = append $etcSources (dict "secret" (dict "name" "nova-ks-etc")) }}
 {{- end }}
@@ -128,6 +132,20 @@ spec:
               chgrp {{ .Values.pod.security_context.nova_kata.pod.runAsGroup }} {{ $hostPaths.host_metrics | quote }}
               chmod 1775 {{ $hostPaths.host_metrics | quote }}
 {{- end }}
+{{- if $hostPaths.metering_records }}
+              # A directory for this compute service alone, named as its
+              # [DEFAULT] host. A reboot empties the parent, which stays
+              # root's; what is there already is never removed.
+{{- if and (empty .Values.conf.nova.DEFAULT.host) (.Values.pod.use_fqdn.compute) }}
+              metering_host="$(hostname --fqdn)"
+{{- else }}
+              metering_host={{ $novaKataConf.DEFAULT.host | default .Values.conf.nova.DEFAULT.host | default "$(hostname)" | quote }}
+{{- end }}
+              metering_records={{ $hostPaths.metering_records | quote }}/"${metering_host}"
+              mkdir -p "${metering_records}"
+              chown {{ .Values.pod.security_context.nova_kata.pod.runAsUser }}:{{ .Values.pod.security_context.nova_kata.pod.runAsGroup }} "${metering_records}"
+              chmod 0755 "${metering_records}"
+{{- end }}
               # The gateway serves before this compute starts.
               test -S {{ $hostPaths.gateway_socket | quote }}
 {{- if and (empty .Values.conf.nova.DEFAULT.host) (.Values.pod.use_fqdn.compute) }}
@@ -180,6 +198,10 @@ spec:
 {{- if $hostPaths.host_metrics }}
             - name: host-metrics
               mountPath: {{ $hostPaths.host_metrics }}
+{{- end }}
+{{- if $hostPaths.metering_records }}
+            - name: metering-records
+              mountPath: {{ $hostPaths.metering_records }}
 {{- end }}
 {{ if $mounts.volumeMounts }}{{ toYaml $mounts.volumeMounts | indent 12 }}{{ end }}
       containers:
@@ -288,6 +310,10 @@ spec:
             - name: host-metrics
               mountPath: {{ $hostPaths.host_metrics }}
 {{- end }}
+{{- if $hostPaths.metering_records }}
+            - name: metering-records
+              mountPath: {{ $hostPaths.metering_records }}
+{{- end }}
             - name: host-dev
               mountPath: /dev
               mountPropagation: HostToContainer
@@ -354,6 +380,12 @@ spec:
         - name: host-metrics
           hostPath:
             path: {{ $hostPaths.host_metrics }}
+            type: DirectoryOrCreate
+{{- end }}
+{{- if $hostPaths.metering_records }}
+        - name: metering-records
+          hostPath:
+            path: {{ $hostPaths.metering_records }}
             type: DirectoryOrCreate
 {{- end }}
         - name: host-dev

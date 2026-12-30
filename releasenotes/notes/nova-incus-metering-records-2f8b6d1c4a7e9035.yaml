@@ -1,0 +1,12 @@
+---
+features:
+  - |
+    The Nova Incus compute DaemonSet can keep a record of each instance of
+    its host in a directory of the node, from which a Ceilometer agent learns
+    what to meter without asking Nova's API. Set
+    ``pod.host_paths.nova_compute_incus.metering_records`` to a directory on
+    a file system that a reboot empties, for example ``/run/nova-metering``.
+    The init container then makes a directory below it that is named as the
+    compute service's host and belongs to the nova user, and the driver's
+    ``[incus] metering_record_directory`` is set. A driver without that
+    option writes nothing. Empty by default: nothing is mounted.

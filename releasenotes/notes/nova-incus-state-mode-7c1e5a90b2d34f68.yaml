@@ -1,0 +1,9 @@
+---
+nova:
+  - |
+    The init container of nova-compute-incus sets the mode of the Nova state
+    directory on the host
+    (``pod.host_paths.nova_compute_incus.nova_state``) to 0755, so that a
+    host agent without capabilities can tell whether Nova has left a
+    ``compute_id`` there. It was 0755 already where kubelet had created it.
+...

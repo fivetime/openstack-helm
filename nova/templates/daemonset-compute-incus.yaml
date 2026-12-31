@@ -316,6 +316,9 @@ spec:
                 /var/lib/nova \
                 /var/lib/nova/instances \
                 {{ $hostPaths.manila_shares | quote }}
+              # A program on the host without capabilities has to see whether
+              # there is a compute_id, which takes the right to list.
+              chmod 0755 /var/lib/nova
 {{- if $hostPaths.host_metrics }}
               # node_exporter's textfile collector directory. kubelet creates
               # it root:root 0755 and fsGroup does not apply to a hostPath.
